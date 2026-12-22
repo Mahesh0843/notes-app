@@ -2,10 +2,13 @@ package com.padnotes.app.ui.editor
 
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -17,8 +20,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -32,17 +38,24 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.padnotes.app.R
 import com.padnotes.app.editor.InkColor
+import com.padnotes.app.editor.NamedColor
 import com.padnotes.app.editor.Tool
 import com.padnotes.app.editor.ToolState
 import com.padnotes.app.ink.InkSurfaceView
+import com.padnotes.app.ink.PageStroke
 
 @Composable
-fun ToolBar(state: ToolState, onChange: (ToolState.() -> ToolState) -> Unit, modifier: Modifier = Modifier) {
+fun ToolBar(
+    state: ToolState,
+    onChange: (ToolState.() -> ToolState) -> Unit,
+    modifier: Modifier = Modifier,
+    onPaste: (() -> Unit)? = null,
+) {
     Surface(
         modifier,
         shape = RoundedCornerShape(InkSurfaceView.TOOLBAR_CORNER_DP.dp),
         color = MaterialTheme.colorScheme.surface,
-        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
     ) {
         Column(
             Modifier.verticalScroll(rememberScrollState()).padding(4.dp),
@@ -50,23 +63,27 @@ fun ToolBar(state: ToolState, onChange: (ToolState.() -> ToolState) -> Unit, mod
         ) {
             Column(Modifier.selectableGroup()) {
                 ToolChoice(R.drawable.ic_pen, R.string.tool_pen, state.tool == Tool.PEN) {
-                    onChange { copy(tool = Tool.PEN) }
+                    onChange { copy(chosen = Tool.PEN) }
                 }
                 ToolChoice(R.drawable.ic_highlighter, R.string.tool_highlighter, state.tool == Tool.HIGHLIGHTER) {
-                    onChange { copy(tool = Tool.HIGHLIGHTER) }
+                    onChange { copy(chosen = Tool.HIGHLIGHTER) }
                 }
                 ToolChoice(R.drawable.ic_eraser, R.string.tool_eraser, state.tool == Tool.ERASER) {
-                    onChange { copy(tool = Tool.ERASER) }
+                    onChange { copy(chosen = Tool.ERASER) }
                 }
+                ToolChoice(R.drawable.ic_lasso, R.string.tool_lasso, state.tool == Tool.LASSO) {
+                    onChange { copy(chosen = Tool.LASSO) }
+                }
+            }
+            if (state.tool == Tool.LASSO && onPaste != null) {
+                Divider()
+                IconButton(onClick = onPaste) { Icon(painterResource(R.drawable.ic_paste), stringResource(R.string.paste)) }
             }
             val style = state.style ?: return@Column
             Divider()
             Column(Modifier.selectableGroup()) {
                 state.colors.forEach { color ->
-                    Choice(stringResource(color.name.label()), style.color == color.argb, { onChange { withStyle { copy(color = color.argb) } } }) {
-                        // Shown opaque, so that highlighter colours can be told apart in both themes.
-                        Box(Modifier.size(24.dp).clip(CircleShape).background(Color(color.argb).copy(alpha = 1f)))
-                    }
+                    ColorChoice(color, style.color == color.argb) { onChange { withStyle { copy(color = color.argb) } } }
                 }
             }
             Divider()
@@ -77,6 +94,37 @@ fun ToolBar(state: ToolState, onChange: (ToolState.() -> ToolState) -> Unit, mod
                     }
                 }
             }
+        }
+    }
+}
+
+/** What can be done with the selected ink. The colours are for pen strokes or, if there are none, highlights. */
+@Composable
+fun SelectionBar(
+    selection: List<PageStroke>,
+    onColor: (Tool, Int) -> Unit,
+    onCopy: () -> Unit,
+    onCut: () -> Unit,
+    onDelete: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val tool = if (selection.any { it.nib.tool == Tool.PEN }) Tool.PEN else Tool.HIGHLIGHTER
+    val used = selection.filter { it.nib.tool == tool }.map { it.stroke.brush.colorIntArgb }.distinct()
+    Surface(
+        modifier,
+        shape = RoundedCornerShape(InkSurfaceView.TOOLBAR_CORNER_DP.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+    ) {
+        Row(Modifier.horizontalScroll(rememberScrollState()).padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.selectableGroup()) {
+                ToolState(chosen = tool).colors.forEach { color ->
+                    ColorChoice(color, used.singleOrNull() == color.argb) { onColor(tool, color.argb) }
+                }
+            }
+            TextButton(onClick = onCopy) { Text(stringResource(R.string.copy)) }
+            TextButton(onClick = onCut) { Text(stringResource(R.string.cut)) }
+            TextButton(onClick = onDelete) { Text(stringResource(R.string.delete)) }
         }
     }
 }
@@ -95,6 +143,13 @@ private fun InkColor.label() = when (this) {
 
 @Composable
 private fun Divider() = HorizontalDivider(Modifier.width(40.dp).padding(vertical = 4.dp))
+
+@Composable
+private fun ColorChoice(color: NamedColor, selected: Boolean, onClick: () -> Unit) =
+    Choice(stringResource(color.name.label()), selected, onClick) {
+        // Shown opaque, so that highlighter colours can be told apart in both themes.
+        Box(Modifier.size(24.dp).clip(CircleShape).background(Color(color.argb).copy(alpha = 1f)))
+    }
 
 @Composable
 private fun ToolChoice(@DrawableRes icon: Int, @StringRes label: Int, selected: Boolean, onClick: () -> Unit) =

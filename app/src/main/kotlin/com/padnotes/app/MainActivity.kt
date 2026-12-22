@@ -18,12 +18,15 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import com.padnotes.app.diagnostics.toReading
+import com.padnotes.app.editor.PenButtons
 import com.padnotes.app.ui.diagnostics.DiagnosticsScreen
 import com.padnotes.app.ui.diagnostics.DiagnosticsViewModel
 import com.padnotes.app.ui.editor.EditorScreen
 import com.padnotes.app.ui.editor.EditorViewModel
 import com.padnotes.app.ui.library.LibraryScreen
 import com.padnotes.app.ui.library.LibraryViewModel
+import com.padnotes.app.ui.settings.SettingsScreen
+import com.padnotes.app.ui.settings.SettingsViewModel
 import com.padnotes.app.ui.theme.PadNotesTheme
 import dagger.hilt.android.AndroidEntryPoint
 
@@ -32,11 +35,20 @@ class MainActivity : ComponentActivity() {
     private val library: LibraryViewModel by viewModels()
     private val editor: EditorViewModel by viewModels()
     private val diagnostics: DiagnosticsViewModel by viewModels()
+    private val settings: SettingsViewModel by viewModels()
+
+    private val penButtons = PenButtons { button, down ->
+        if (settings.finding.value) {
+            if (down) settings.found(button)
+        } else if (editor.isOpen) {
+            editor.onPenButton(button, down)
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        setContent { PadNotesTheme { PadNotesApp(library, editor, diagnostics) } }
+        setContent { PadNotesTheme { PadNotesApp(library, editor, diagnostics, settings) } }
     }
 
     override fun onStop() {
@@ -44,28 +56,69 @@ class MainActivity : ComponentActivity() {
         editor.flush()
     }
 
-    // Observed here, before any view can consume them, so that no pen button goes unnoticed.
-    // Events always continue to the normal handling.
+    /** From here on the app may miss the release of a button. */
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (!hasFocus) penButtons.releaseAll()
+    }
+
+    // Input is observed here, before any view can consume it, so that no pen button goes unnoticed.
+
     @SuppressLint("RestrictedApi") // Activity.dispatchKeyEvent is public; only AndroidX's override is marked.
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         if (diagnostics.recording) diagnostics.onKey(event.toReading())
+        if (event.keyCode !in SYSTEM_KEYS) {
+            val button = PenButtons.nameOfKey(event.keyCode, event.scanCode)
+            val used = settings.finding.value || (editor.isOpen && editor.uses(button))
+            penButtons.key(event.keyCode, event.scanCode, down = event.action == KeyEvent.ACTION_DOWN)
+            if (used) return true
+        }
         return super.dispatchKeyEvent(event)
     }
 
-    /** Hover, button and other non-touch motion. Touch is observed by the test area itself. */
+    override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        observeButtons(event)
+        return super.dispatchTouchEvent(event)
+    }
+
+    /** Hover, button and other non-touch motion. For diagnostics, touch is observed by the test area itself. */
     override fun dispatchGenericMotionEvent(event: MotionEvent): Boolean {
         if (diagnostics.recording) diagnostics.onMotion(event.toReading())
+        observeButtons(event)
         return super.dispatchGenericMotionEvent(event)
+    }
+
+    private fun observeButtons(event: MotionEvent) {
+        val fromPen = (0 until event.pointerCount).any {
+            event.getToolType(it) == MotionEvent.TOOL_TYPE_STYLUS || event.getToolType(it) == MotionEvent.TOOL_TYPE_ERASER
+        }
+        if (fromPen) penButtons.motion(event.buttonState)
+    }
+
+    private companion object {
+        val SYSTEM_KEYS = setOf(
+            KeyEvent.KEYCODE_BACK, KeyEvent.KEYCODE_VOLUME_UP, KeyEvent.KEYCODE_VOLUME_DOWN, KeyEvent.KEYCODE_VOLUME_MUTE,
+        )
     }
 }
 
-private enum class Screen { LIBRARY, EDITOR, DIAGNOSTICS }
+private enum class Screen { LIBRARY, EDITOR, DIAGNOSTICS, SETTINGS }
 
 @Composable
-private fun PadNotesApp(library: LibraryViewModel, editor: EditorViewModel, diagnostics: DiagnosticsViewModel) {
+private fun PadNotesApp(
+    library: LibraryViewModel,
+    editor: EditorViewModel,
+    diagnostics: DiagnosticsViewModel,
+    settings: SettingsViewModel,
+) {
     var screen by rememberSaveable { mutableStateOf(Screen.LIBRARY) }
+    var beforeSettings by rememberSaveable { mutableStateOf(Screen.LIBRARY) }
     var notebook by rememberSaveable { mutableStateOf("") }
     val goHome = { screen = Screen.LIBRARY }
+    val openSettings = {
+        beforeSettings = screen
+        screen = Screen.SETTINGS
+    }
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         when (screen) {
             Screen.LIBRARY -> LibraryScreen(
@@ -75,9 +128,11 @@ private fun PadNotesApp(library: LibraryViewModel, editor: EditorViewModel, diag
                     screen = Screen.EDITOR
                 },
                 onOpenDiagnostics = { screen = Screen.DIAGNOSTICS },
+                onOpenSettings = openSettings,
             )
-            Screen.EDITOR -> EditorScreen(editor, notebook, onBack = goHome)
+            Screen.EDITOR -> EditorScreen(editor, notebook, onBack = goHome, onSettings = openSettings)
             Screen.DIAGNOSTICS -> DiagnosticsScreen(diagnostics, onBack = goHome)
+            Screen.SETTINGS -> SettingsScreen(settings, onBack = { screen = beforeSettings })
         }
     }
 }

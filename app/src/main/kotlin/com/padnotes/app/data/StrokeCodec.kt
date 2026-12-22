@@ -2,7 +2,7 @@ package com.padnotes.app.data
 
 import androidx.ink.storage.StrokeInputBatchSerialization
 import androidx.ink.strokes.Stroke
-import com.padnotes.app.editor.Tool
+import com.padnotes.app.editor.Nib
 import com.padnotes.app.ink.PageStroke
 import com.padnotes.app.ink.brushFor
 import java.io.ByteArrayInputStream
@@ -14,12 +14,11 @@ class UnreadableStroke(message: String, cause: Throwable? = null) : Exception(me
 /**
  * Converts strokes to and from the database.
  *
- * Format 1: `points` is the ink library's encoding of the pen input, and the brush names below stand for
- * version V1 of its stock brushes. Anything that changes either needs format 2, with format 1 still read.
+ * Format 1: `points` is the ink library's encoding of the pen input, and the brush name is the key of a
+ * [Nib]. A new way to store points needs format 2, with format 1 still read. A new look needs a new nib.
  */
 object StrokeCodec {
     private const val FORMAT = 1
-    private val NAMES = mapOf(Tool.PEN to "pen", Tool.HIGHLIGHTER to "highlighter")
 
     fun encode(pageId: String, stroke: PageStroke, time: Long): StrokeEntity {
         val brush = stroke.stroke.brush
@@ -28,7 +27,7 @@ object StrokeCodec {
             id = stroke.id,
             pageId = pageId,
             zOrder = stroke.zOrder,
-            brushFamily = NAMES.getValue(stroke.tool),
+            brushFamily = stroke.nib.key,
             colorArgb = brush.colorIntArgb,
             size = brush.size,
             epsilon = brush.epsilon,
@@ -44,12 +43,12 @@ object StrokeCodec {
 
     fun decode(row: StrokeEntity): PageStroke {
         if (row.formatVersion != FORMAT) throw UnreadableStroke("format ${row.formatVersion}")
-        val tool = NAMES.entries.firstOrNull { it.value == row.brushFamily }?.key
+        val nib = Nib.entries.find { it.key == row.brushFamily }
             ?: throw UnreadableStroke("brush ${row.brushFamily}")
         try {
             val inputs = StrokeInputBatchSerialization.decode(ByteArrayInputStream(row.points))
-            val brush = brushFor(tool, row.colorArgb, row.size, row.epsilon)
-            return PageStroke(row.id, row.zOrder, tool, Stroke(brush, inputs))
+            val brush = brushFor(nib, row.colorArgb, row.size, row.epsilon)
+            return PageStroke(row.id, row.zOrder, nib, Stroke(brush, inputs))
         } catch (e: Exception) {
             throw UnreadableStroke("damaged stroke ${row.id}", e)
         }

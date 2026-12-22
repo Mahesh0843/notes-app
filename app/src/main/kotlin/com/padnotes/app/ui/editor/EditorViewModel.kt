@@ -8,12 +8,17 @@ import com.padnotes.app.data.LibraryRepository
 import com.padnotes.app.data.PageEntity
 import com.padnotes.app.data.PageRepository
 import com.padnotes.app.data.SaveState
+import com.padnotes.app.data.SettingsRepository
 import com.padnotes.app.data.Thumbnails
+import com.padnotes.app.editor.ButtonAction
+import com.padnotes.app.editor.PadSettings
 import com.padnotes.app.editor.PaperTemplate
+import com.padnotes.app.editor.Tool
 import com.padnotes.app.editor.ToolState
 import com.padnotes.app.ink.PageDocument
 import com.padnotes.app.ink.PageEditor
 import com.padnotes.app.ink.PagePosition
+import com.padnotes.app.ink.PageStroke
 import com.padnotes.app.ui.common.Notice
 import com.padnotes.app.ui.common.reportFailure
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -51,6 +56,7 @@ class EditorViewModel @Inject constructor(
     private val pages: PageRepository,
     private val library: LibraryRepository,
     val thumbnails: Thumbnails,
+    settingsRepository: SettingsRepository,
 ) : ViewModel() {
     val position = PagePosition()
     val saveState: StateFlow<SaveState> = pages.saveState
@@ -61,6 +67,20 @@ class EditorViewModel @Inject constructor(
 
     private val _tools = MutableStateFlow(ToolState())
     val tools: StateFlow<ToolState> = _tools
+
+    val settings: StateFlow<PadSettings> = settingsRepository.settings
+
+    /** Copied strokes. They can be pasted on any page until the app is closed. */
+    private val _clipboard = MutableStateFlow<List<PageStroke>>(emptyList())
+    val clipboard: StateFlow<List<PageStroke>> = _clipboard
+
+    /** Pen buttons that are down, with the tool each one stands for. The latest is last. */
+    private val heldButtons = LinkedHashMap<String, Tool>()
+
+    /** Where the eraser button of the pen switches back to. */
+    private var beforeEraser = Tool.PEN
+
+    val isOpen get() = following?.isActive == true
 
     private var notebookId: String? = null
     private var following: Job? = null
@@ -106,6 +126,8 @@ class EditorViewModel @Inject constructor(
     fun close() {
         following?.cancel()
         loading?.cancel()
+        editor?.deselect()
+        releaseButtons()
     }
 
     /** With the times of the pages, for their pictures. */
@@ -164,7 +186,10 @@ class EditorViewModel @Inject constructor(
         }
     }
 
+    private val editor get() = _state.value.page?.editor
+
     private fun show(page: OpenPage) {
+        editor?.deselect()
         _state.update { it.copy(page = page, template = page.editor.document.template, couldNotOpen = false) }
         updateHistory(page.editor)
         shownIndex = _state.value.index
@@ -180,11 +205,31 @@ class EditorViewModel @Inject constructor(
         viewModelScope.launch { notice.reportFailure(action) }
     }
 
-    fun undo() = _state.value.page?.editor?.undo()
+    fun undo() = editor?.undo()
 
-    fun redo() = _state.value.page?.editor?.redo()
+    fun redo() = editor?.redo()
 
-    fun clear() = _state.value.page?.editor?.clear()
+    fun clear() = editor?.clear()
+
+    fun copySelection() {
+        editor?.let { _clipboard.value = it.selection.value }
+    }
+
+    fun cutSelection() {
+        copySelection()
+        editor?.deleteSelection()
+    }
+
+    fun deleteSelection() = editor?.deleteSelection()
+
+    fun recolorSelection(tool: Tool, color: Int) = editor?.recolorSelection(tool, color)
+
+    fun paste() {
+        val editor = editor ?: return
+        editor.paste(clipboard.value, position.visible)
+        // Pasting again continues from here, so that the copies do not lie on top of each other.
+        _clipboard.value = editor.selection.value
+    }
 
     fun addPage(after: String? = _state.value.page?.id) = change { if (after != null) turnTo(library.addPage(after)) }
 
@@ -203,7 +248,39 @@ class EditorViewModel @Inject constructor(
         }
     }
 
-    fun changeTools(change: ToolState.() -> ToolState) = _tools.update(change)
+    fun changeTools(change: ToolState.() -> ToolState) {
+        val before = _tools.value.chosen
+        _tools.update(change)
+        if (_tools.value.chosen == before) return
+        if (before != Tool.ERASER) beforeEraser = before
+        editor?.deselect()
+    }
+
+    private fun actionOf(button: String) = settings.value.buttons[button] ?: ButtonAction.NOTHING
+
+    fun uses(button: String) = actionOf(button) != ButtonAction.NOTHING
+
+    fun onPenButton(button: String, down: Boolean) {
+        val action = actionOf(button)
+        val holds = action.holds
+        if (down && holds != null) heldButtons[button] = holds else heldButtons.remove(button)
+        _tools.update { it.copy(held = heldButtons.values.lastOrNull()) }
+        if (down) {
+            when (action) {
+                ButtonAction.UNDO -> undo()
+                ButtonAction.REDO -> redo()
+                ButtonAction.SWITCH_ERASER -> changeTools {
+                    if (chosen == Tool.ERASER) copy(chosen = beforeEraser) else copy(chosen = Tool.ERASER)
+                }
+                else -> Unit
+            }
+        }
+    }
+
+    private fun releaseButtons() {
+        heldButtons.clear()
+        _tools.update { it.copy(held = null) }
+    }
 
     /**
      * Called when the app goes to the background, after which the system may end it at any time.

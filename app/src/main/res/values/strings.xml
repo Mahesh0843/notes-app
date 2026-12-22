@@ -103,4 +103,35 @@
         <item quantity="one">%d page</item>
         <item quantity="other">%d pages</item>
     </plurals>
+    <string name="tool_lasso">Lasso</string>
+    <string name="copy">Copy</string>
+    <string name="cut">Cut</string>
+    <string name="delete">Delete</string>
+    <string name="paste">Paste</string>
+    <string name="settings">Settings</string>
+    <string name="pressure_title">Pen pressure</string>
+    <string name="pressure_text">How much wider a line gets when you press harder. This applies to new writing only.</string>
+    <string name="pressure_off">Off</string>
+    <string name="pressure_low">Low</string>
+    <string name="pressure_medium">Medium</string>
+    <string name="pressure_high">High</string>
+    <string name="touch_title">Fingers</string>
+    <string name="finger_draws">Draw with one finger</string>
+    <string name="finger_draws_text">Two fingers still move and zoom the page. A hand resting on the glass can leave marks before the pen comes near.</string>
+    <string name="tap_gestures">Tap to undo and redo</string>
+    <string name="tap_gestures_text">Two fingers undo, three fingers redo.</string>
+    <string name="buttons_title">Pen buttons</string>
+    <string name="buttons_text">Tap a button below to choose what it does. If a button of your pen does nothing, let the app find it.</string>
+    <string name="find_button">Find a pen button</string>
+    <string name="find_button_hint">Press a button on the pen now. Also try it with the tip close to the screen. If nothing happens here, the tablet keeps that button for itself.</string>
+    <string name="button_primary">First pen button</string>
+    <string name="button_secondary">Second pen button</string>
+    <string name="button_tertiary">Third pen button</string>
+    <string name="button_tail">Button at the pen\'s end</string>
+    <string name="button_other">Pen button “%1$s”</string>
+    <string name="action_nothing">Nothing</string>
+    <string name="action_hold_eraser">Erase while held</string>
+    <string name="action_hold_lasso">Lasso while held</string>
+    <string name="action_hold_highlighter">Highlight while held</string>
+    <string name="action_switch_eraser">Switch between eraser and pen</string>
 </resources>

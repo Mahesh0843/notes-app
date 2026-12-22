@@ -3,9 +3,10 @@
 A handwriting notes app for the Xiaomi Pad 7 and Xiaomi Focus Pen.
 Design and milestones: [docs/PLAN.md](docs/PLAN.md). Build prompts: [docs/PROMPT.md](docs/PROMPT.md).
 
-**Status: milestone 3.** A library with notebooks, folders, favourites and a trash. Notebooks have any number
-of pages on blank, ruled, grid or dotted paper. Pen, highlighter, eraser, undo and redo, palm rejection and
-zoom work as before, and every stroke is saved when the pen lifts.
+**Status: milestone 4.** A library with notebooks, folders, favourites and a trash. Notebooks have any number
+of pages on blank, ruled, grid or dotted paper. Pen, highlighter, eraser and lasso, undo and redo, palm
+rejection and zoom. Settings for pen pressure, pen buttons and finger drawing. Every stroke is saved when the
+pen lifts.
 
 ## Get the APK
 
@@ -45,6 +46,20 @@ Actions secret named `DEBUG_KEYSTORE_BASE64`. Without it, every build gets a new
 warning. The secret is an Android debug keystore, encoded as base64. Never commit it: this repository is
 public, and anyone with the key could sign an app that replaces yours.
 
+## Lasso, pressure and buttons checklist (milestone 4)
+
+1. Open a page written with an earlier version. It must look exactly as before.
+2. Choose the lasso, draw a loop around a word, and drag the word. Drag a corner of the frame to resize it.
+   A tap with the lasso selects a single stroke. Undo each step.
+3. Change the colour of the selection. Copy it, turn to another page, and tap **Paste** in the toolbar.
+4. Select half a page of writing and drag it. Tell me if it stutters.
+5. In *Settings > Pen pressure*, try each level with light and hard strokes. Tell me which one feels right,
+   and whether your normal writing comes out too thin or too thick.
+6. In the editor, hold each pen button while writing. The first should erase and the second should lasso.
+   If one does nothing, open *Settings > Find a pen button* and press it. If it is not found, please send a
+   report from the pen diagnostics below.
+7. Turn on *Settings > Draw with one finger* and write with a finger. Two fingers must still move the page.
+
 ## Library checklist (milestone 3)
 
 1. If you had version 0.3.0 with the same signing key, install over it. Your page must be in a notebook
@@ -75,15 +90,12 @@ Open PadNotes and create a notebook.
 2. Watch the moment the pen lifts. The line should not flicker, jump or change thickness.
 3. Write quickly, dot some i's and cross some t's. Every short stroke should appear.
 4. Compare the lag behind the pen tip with Mi Canvas. Filming both at 240 fps gives the best answer.
-5. Press lightly, then hard. See the note on pressure below.
+5. Press lightly, then hard. The line should get wider.
 6. Highlight over your writing, crossing your own highlight. It should not get darker where it crosses.
 7. Pinch to zoom in, write small, zoom out. Ink should be sharp shortly after each pinch.
 8. Move the page with one finger right after writing. Touches within 0.3 s of the pen are taken for a palm.
 9. Zoom in and draw a line under the toolbar and off the edge of the paper. No ink should show there.
 10. Rotate the tablet. The page and ink should stay.
-
-The standard pen only gets wider in the top fifth of the pressure range. A pressure setting comes in
-milestone 4; say if you want it sooner.
 
 ## Pen diagnostics checklist (milestone 0)
 

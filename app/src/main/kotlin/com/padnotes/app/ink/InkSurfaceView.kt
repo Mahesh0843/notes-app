@@ -14,8 +14,13 @@ import androidx.ink.authoring.InProgressStrokesFinishedListener
 import androidx.ink.authoring.InProgressStrokesView
 import androidx.ink.strokes.Stroke
 import androidx.input.motionprediction.MotionEventPredictor
+import com.padnotes.app.editor.Area
+import com.padnotes.app.editor.Move
+import com.padnotes.app.editor.Nib
+import com.padnotes.app.editor.PadSettings
 import com.padnotes.app.editor.PanZoom
 import com.padnotes.app.editor.Pointer
+import com.padnotes.app.editor.SelectionFrame
 import com.padnotes.app.editor.Tool
 import com.padnotes.app.editor.ToolState
 import com.padnotes.app.editor.TouchRouter
@@ -27,11 +32,20 @@ import java.util.concurrent.TimeUnit
 class PagePosition {
     var viewport: Viewport? = null
     var limits: ViewportLimits? = null
+
+    /** The part of the page that is on screen. */
+    val visible: Area?
+        get() {
+            val v = viewport ?: return null
+            val l = limits ?: return null
+            return Area(v.toPageX(0f), v.toPageY(0f), v.toPageX(l.viewWidth), v.toPageY(l.viewHeight))
+        }
 }
 
 /**
  * The writing surface: finished ink below, and on top the low-latency layer with the stroke being drawn.
- * Input goes through [TouchRouter]; this class only carries out its decisions.
+ * Input goes through [TouchRouter]; this class only carries out its decisions. [tools] and [settings] are
+ * read when the pen touches down, as a pen button can change the tool in that very moment.
  */
 @SuppressLint("ViewConstructor")
 class InkSurfaceView(
@@ -39,10 +53,11 @@ class InkSurfaceView(
     private var editor: PageEditor,
     private val position: PagePosition,
     private val insetPx: Float,
+    private val tools: () -> ToolState,
+    private val settings: () -> PadSettings,
     private val onZoomChanged: (percent: Int) -> Unit,
 ) : FrameLayout(context), TouchRouter.Actions, InProgressStrokesFinishedListener {
 
-    var tools = ToolState()
     private val document get() = editor.document
 
     private val dry = DryInkView(context, document)
@@ -56,9 +71,10 @@ class InkSurfaceView(
     private var strokeId: InProgressStrokeId? = null
 
     /** Where each stroke belongs that the wet layer has not handed over yet. */
-    private class Origin(val editor: PageEditor, val tool: Tool)
+    private class Origin(val editor: PageEditor, val nib: Nib)
     private val origins = HashMap<InProgressStrokeId, Origin>()
 
+    private var selecting: SelectionGesture? = null
     private var erasing = false
     private var erasedToX = 0f
     private var erasedToY = 0f
@@ -75,6 +91,7 @@ class InkSurfaceView(
         addView(dry, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         addView(wet, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         wet.addFinishedStrokesListener(this)
+        dry.selectionFrame = ::selectionFrame
     }
 
     override fun onAttachedToWindow() {
@@ -93,6 +110,7 @@ class InkSurfaceView(
     fun show(page: PageEditor) {
         if (page === editor) return
         finishErasing()
+        stopSelecting()
         document.onChange = null
         editor = page
         if (isAttachedToWindow) document.onChange = dry::onDocumentChanged
@@ -111,6 +129,7 @@ class InkSurfaceView(
     @OptIn(ExperimentalInkHandoffApi::class)
     fun finishWriting() {
         finishErasing()
+        stopSelecting()
         strokeId = null
         if (origins.isEmpty()) return
         wet.flush(FLUSH_MS, TimeUnit.MILLISECONDS)
@@ -189,6 +208,7 @@ class InkSurfaceView(
     @SuppressLint("ClickableViewAccessibility") // A drawing surface has no click action.
     override fun onTouchEvent(event: MotionEvent): Boolean {
         this.event = event
+        router.fingersDraw = settings().fingerDraws
         val canceled = event.flags and MotionEvent.FLAG_CANCELED != 0
         val index = event.actionIndex
         when (event.actionMasked) {
@@ -216,6 +236,7 @@ class InkSurfaceView(
         val v = position.viewport ?: return
         dry.onPenDown()
         val index = event.findPointerIndex(pointerId)
+        val tools = tools()
         if (tools.tool == Tool.ERASER || event.getToolType(index) == MotionEvent.TOOL_TYPE_ERASER) {
             erasing = true
             erasedToX = event.getX(index)
@@ -223,9 +244,12 @@ class InkSurfaceView(
             eraseTo(erasedToX, erasedToY)
             return
         }
-        val style = tools.style ?: return
         val x = v.toPageX(event.getX(index))
         val y = v.toPageY(event.getY(index))
+        selecting = startSelecting(x, y, v, lasso = tools.tool == Tool.LASSO)
+        if (selecting != null) return
+        editor.deselect()
+        val style = tools.style ?: return
         if (x !in 0f..document.size.width || y !in 0f..document.size.height) return
         requestUnbufferedDispatch(event)
         val viewToPage = Matrix().apply {
@@ -233,8 +257,9 @@ class InkSurfaceView(
             postScale(1 / v.scale, 1 / v.scale)
         }
         predictor.record(event)
-        val brush = brushFor(tools.tool, style.color, style.size)
-        strokeId = wet.startStroke(event, pointerId, brush, viewToPage).also { origins[it] = Origin(editor, tools.tool) }
+        val nib = if (tools.tool == Tool.HIGHLIGHTER) Nib.HIGHLIGHTER else settings().pressure.nib
+        val brush = brushFor(nib, style.color, style.size)
+        strokeId = wet.startStroke(event, pointerId, brush, viewToPage).also { origins[it] = Origin(editor, nib) }
     }
 
     override fun extendStroke(pointerId: Int) {
@@ -244,6 +269,11 @@ class InkSurfaceView(
         if (erasing) {
             for (h in 0 until event.historySize) eraseTo(event.getHistoricalX(index, h), event.getHistoricalY(index, h))
             eraseTo(event.getX(index), event.getY(index))
+            return
+        }
+        selecting?.let {
+            for (h in 0 until event.historySize) select(it, event.getHistoricalX(index, h), event.getHistoricalY(index, h))
+            select(it, event.getX(index), event.getY(index))
             return
         }
         val id = strokeId ?: return
@@ -265,6 +295,10 @@ class InkSurfaceView(
             editor.finishErasing()
             stopErasing()
         }
+        selecting?.let {
+            it.finish(editor)
+            stopSelecting()
+        }
         strokeId?.let { wet.finishStroke(event, pointerId, it) }
         strokeId = null
     }
@@ -274,6 +308,7 @@ class InkSurfaceView(
             editor.cancelErasing()
             stopErasing()
         }
+        stopSelecting()
         strokeId?.let {
             wet.cancelStroke(it, event)
             origins.remove(it)
@@ -297,11 +332,55 @@ class InkSurfaceView(
         dry.hideEraser()
     }
 
+    /** Null if the pen should write. Selected ink can be dragged whatever the tool is. */
+    private fun startSelecting(x: Float, y: Float, v: Viewport, lasso: Boolean): SelectionGesture? {
+        val dp = resources.displayMetrics.density / v.scale
+        val frame = selectionFrame()
+        val grip = frame?.gripAt(x, y, GRIP_REACH_DP * dp)
+        if (frame != null && grip != null) {
+            val thinnest = editor.selection.value.minOf { it.stroke.brush.size }
+            val minScale = maxOf(MIN_LINE / thinnest, MIN_SIDE / maxOf(frame.ink.width, frame.ink.height))
+            return SelectionGesture.Drag(frame, grip, x, y, DRAG_SLOP_DP * dp, document.size, minScale)
+        }
+        if (!lasso) return null
+        editor.deselect()
+        return SelectionGesture.Select(x, y, reach = TAP_REACH_DP * dp, detail = 1f * dp).also {
+            dry.loop = it.loop
+            dry.invalidate()
+        }
+    }
+
+    private fun select(gesture: SelectionGesture, x: Float, y: Float) {
+        val v = position.viewport ?: return
+        gesture.extend(v.toPageX(x), v.toPageY(y))
+        if (gesture is SelectionGesture.Drag && gesture.move != Move.NONE) {
+            dry.showDragged(editor.selection.value.mapTo(HashSet()) { it.id }, gesture.move)
+        } else {
+            dry.invalidate()
+        }
+    }
+
+    private fun stopSelecting() {
+        if (selecting == null) return
+        selecting = null
+        dry.loop = null
+        dry.showDragged(emptySet(), Move.NONE)
+    }
+
+    private fun selectionFrame(): SelectionFrame? {
+        val ink = boundsOf(editor.selection.value) ?: return null
+        val dp = resources.displayMetrics.density / (position.viewport ?: return null).scale
+        return SelectionFrame(ink, padding = FRAME_PADDING_DP * dp, minSide = FRAME_MIN_DP * dp)
+    }
+
+    /** Call when the selection was changed from outside. */
+    fun redrawSelection() = dry.invalidate()
+
     /** Both layers must change in the same frame, or the stroke would flicker. */
     override fun onStrokesFinished(strokes: Map<InProgressStrokeId, Stroke>) {
         // The page may have been turned since a stroke was written. Each goes to its own page.
         strokes.mapNotNull { (id, stroke) -> origins.remove(id)?.let { it to stroke } }
-            .groupBy({ (origin, _) -> origin.editor }, { (origin, stroke) -> origin.tool to stroke })
+            .groupBy({ (origin, _) -> origin.editor }, { (origin, stroke) -> origin.nib to stroke })
             .forEach { (page, written) -> page.add(written) }
         wet.removeFinishedStrokes(strokes.keys)
     }
@@ -335,6 +414,7 @@ class InkSurfaceView(
     }
 
     override fun tap(fingers: Int) {
+        if (!settings().tapGestures) return
         when (fingers) {
             2 -> editor.undo()
             3 -> editor.redo()
@@ -357,5 +437,14 @@ class InkSurfaceView(
         const val TOOLBAR_CORNER_DP = 20
         private const val ERASER_RADIUS_DP = 7
         private const val FLUSH_MS = 500L
+        private const val FRAME_PADDING_DP = 8
+        private const val FRAME_MIN_DP = 48
+        private const val GRIP_REACH_DP = 16
+        private const val DRAG_SLOP_DP = 4
+        private const val TAP_REACH_DP = 6
+
+        /** In page units: how thin a line, and how small a selection, can be made. */
+        private const val MIN_LINE = 0.4f
+        private const val MIN_SIDE = 6f
     }
 }

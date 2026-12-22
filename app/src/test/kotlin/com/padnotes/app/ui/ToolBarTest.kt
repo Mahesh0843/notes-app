@@ -40,7 +40,7 @@ class ToolBarTest {
         tap("Highlighter")
         selected("Yellow")
         selected("Medium")
-        assertEquals(Tool.HIGHLIGHTER, state.tool)
+        assertEquals(Tool.HIGHLIGHTER, state.chosen)
         tap("Pink")
         tap("Pen")
         selected("Blue")
@@ -52,5 +52,20 @@ class ToolBarTest {
         compose.onNodeWithContentDescription("Thick").assertDoesNotExist()
         tap("Pen")
         selected("Blue")
+    }
+
+    @Test
+    fun `a held pen button shows its tool and pasting needs the lasso`() {
+        var state by mutableStateOf(ToolState())
+        var pasted = 0
+        compose.setContent { PadNotesTheme { ToolBar(state, { state = state.it() }, onPaste = { pasted++ }) } }
+        state = state.copy(held = Tool.ERASER)
+        compose.onNodeWithContentDescription("Eraser").assertIsSelected()
+        state = state.copy(held = null)
+        compose.onNodeWithContentDescription("Pen").assertIsSelected()
+        compose.onNodeWithContentDescription("Paste").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Lasso").performClick()
+        compose.onNodeWithContentDescription("Paste").performClick()
+        assertEquals(1, pasted)
     }
 }

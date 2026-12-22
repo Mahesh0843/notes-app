@@ -19,6 +19,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -56,7 +57,7 @@ import com.padnotes.app.ui.common.ShowNotice
 private val SIDE_INSET = 88.dp
 
 @Composable
-fun EditorScreen(viewModel: EditorViewModel, notebookId: String, onBack: () -> Unit) {
+fun EditorScreen(viewModel: EditorViewModel, notebookId: String, onBack: () -> Unit, onSettings: () -> Unit) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val saveState by viewModel.saveState.collectAsStateWithLifecycle()
     val notice by viewModel.notice.collectAsStateWithLifecycle()
@@ -99,6 +100,10 @@ fun EditorScreen(viewModel: EditorViewModel, notebookId: String, onBack: () -> U
                     },
                     onPaper = { choosePaper = true },
                     onClear = { confirmClear = true },
+                    onSettings = {
+                        surface?.finishWriting()
+                        onSettings()
+                    },
                 )
                 state.page?.let { page ->
                     WritingArea(viewModel, page, surface, { surface = it }, { zoom = it })
@@ -128,17 +133,29 @@ private fun WritingArea(
     onZoom: (Int) -> Unit,
 ) {
     val tools by viewModel.tools.collectAsStateWithLifecycle()
+    val selection by page.editor.selection.collectAsStateWithLifecycle()
+    val clipboard by viewModel.clipboard.collectAsStateWithLifecycle()
     val inset = with(LocalDensity.current) { SIDE_INSET.toPx() }
     val pageDescription = stringResource(R.string.page_description)
     Box(Modifier.fillMaxSize().clipToBounds()) {
         AndroidView(
-            factory = { context -> InkSurfaceView(context, page.editor, viewModel.position, inset, onZoom).also(onSurface) },
+            factory = { context ->
+                InkSurfaceView(
+                    context,
+                    page.editor,
+                    viewModel.position,
+                    inset,
+                    tools = { viewModel.tools.value },
+                    settings = { viewModel.settings.value },
+                    onZoom,
+                ).also(onSurface)
+            },
             modifier = Modifier.fillMaxSize().semantics { contentDescription = pageDescription },
             update = {
-                it.tools = tools
                 it.show(page.editor)
             },
         )
+        LaunchedEffect(selection) { surface?.redrawSelection() }
         ToolBar(
             tools,
             viewModel::changeTools,
@@ -148,7 +165,18 @@ private fun WritingArea(
                     val b = it.boundsInParent()
                     surface?.setToolbarArea(RectF(b.left, b.top, b.right, b.bottom))
                 },
+            onPaste = if (clipboard.isEmpty()) null else viewModel::paste,
         )
+        if (selection.isNotEmpty()) {
+            SelectionBar(
+                selection,
+                onColor = { tool, color -> viewModel.recolorSelection(tool, color) },
+                onCopy = viewModel::copySelection,
+                onCut = viewModel::cutSelection,
+                onDelete = { viewModel.deleteSelection() },
+                Modifier.align(Alignment.BottomCenter).padding(12.dp),
+            )
+        }
     }
 }
 
@@ -163,6 +191,7 @@ private fun TopBar(
     onOverview: () -> Unit,
     onPaper: () -> Unit,
     onClear: () -> Unit,
+    onSettings: () -> Unit,
 ) {
     var menuOpen by remember { mutableStateOf(false) }
     val fitDescription = stringResource(R.string.zoom_description, zoom)
@@ -201,6 +230,7 @@ private fun TopBar(
                     MenuItem(stringResource(R.string.paper), onPaper),
                     MenuItem(stringResource(R.string.clear_page), onClear),
                     MenuItem(stringResource(R.string.trash_page)) { state.page?.let { viewModel.trashPage(it.id) } },
+                    MenuItem(stringResource(R.string.settings), onSettings),
                 ),
             ) { menuOpen = false }
         }

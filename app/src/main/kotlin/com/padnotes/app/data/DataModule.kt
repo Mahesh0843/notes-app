@@ -40,6 +40,11 @@ object DataModule {
 
     @Provides
     @Singleton
+    fun settings(@ApplicationContext context: Context) =
+        SettingsRepository(context.getSharedPreferences("settings", Context.MODE_PRIVATE))
+
+    @Provides
+    @Singleton
     fun thumbnails(@ApplicationContext context: Context, pages: PageRepository) =
         Thumbnails(pages, File(context.cacheDir, "thumbnails"))
 }

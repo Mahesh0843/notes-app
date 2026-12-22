@@ -4,6 +4,7 @@ enum class Pointer { PEN, FINGER, OTHER }
 
 /**
  * Decides what each pointer on the page does: the pen draws, fingers move the page, palms do nothing.
+ * With [fingersDraw], one finger draws as well and two move the page.
  *
  * A touch is taken for a palm when it lands while the pen is down, or within [palmGuardMs] of the pen
  * touching or hovering, or when Android cancels it. It then stays ignored until it is lifted.
@@ -28,7 +29,12 @@ class TouchRouter(private val actions: Actions, private val palmGuardMs: Long = 
         fun tap(fingers: Int)
     }
 
-    private var pen: Int? = null
+    var fingersDraw = false
+
+    /** The pointer that is drawing, if any. */
+    private var drawing: Int? = null
+    private var penDraws = false
+    private var drawingSinceMs = 0L
     private var lastPenMs = NEVER
     private var movingSinceMs = 0L
     private var moved = false
@@ -41,32 +47,54 @@ class TouchRouter(private val actions: Actions, private val palmGuardMs: Long = 
     fun down(pointerId: Int, type: Pointer, timeMs: Long) {
         when (type) {
             Pointer.PEN -> {
-                if (pen != null) return
+                if (drawing != null && penDraws) return
                 stopFingers(timeMs, palm = true)
-                pen = pointerId
                 lastPenMs = timeMs
-                actions.startStroke(pointerId)
+                startDrawing(pointerId, byPen = true, timeMs)
             }
             Pointer.FINGER -> {
-                if (pen != null || (lastPenMs != NEVER && timeMs - lastPenMs < palmGuardMs)) return
-                activeFingers += pointerId
-                if (activeFingers.size == 1) {
-                    movingSinceMs = timeMs
-                    moved = false
-                    mostFingers = 0
-                    actions.startMoving()
+                if (lastPenMs != NEVER && timeMs - lastPenMs < palmGuardMs) return
+                val first = drawing
+                if (first != null) {
+                    // A second finger soon after the first means moving the page. Later it is a resting hand.
+                    if (penDraws || timeMs - drawingSinceMs > SECOND_FINGER_MS) return
+                    drawing = null
+                    actions.cancelStroke(first)
+                    addFinger(first, drawingSinceMs)
+                    addFinger(pointerId, timeMs)
+                } else if (fingersDraw && activeFingers.isEmpty()) {
+                    startDrawing(pointerId, byPen = false, timeMs)
+                } else {
+                    addFinger(pointerId, timeMs)
                 }
-                mostFingers = maxOf(mostFingers, activeFingers.size)
-                actions.fingersChanged()
             }
             Pointer.OTHER -> Unit
         }
     }
 
+    private fun startDrawing(pointerId: Int, byPen: Boolean, timeMs: Long) {
+        drawing = pointerId
+        penDraws = byPen
+        drawingSinceMs = timeMs
+        actions.startStroke(pointerId)
+    }
+
+    private fun addFinger(pointerId: Int, timeMs: Long) {
+        activeFingers += pointerId
+        if (activeFingers.size == 1) {
+            movingSinceMs = timeMs
+            moved = false
+            mostFingers = 0
+            actions.startMoving()
+        }
+        mostFingers = maxOf(mostFingers, activeFingers.size)
+        actions.fingersChanged()
+    }
+
     fun move(timeMs: Long) {
-        val drawing = pen
+        val drawing = drawing
         if (drawing != null) {
-            lastPenMs = timeMs
+            if (penDraws) lastPenMs = timeMs
             actions.extendStroke(drawing)
         } else if (activeFingers.isNotEmpty()) {
             if (actions.move()) moved = true
@@ -75,9 +103,9 @@ class TouchRouter(private val actions: Actions, private val palmGuardMs: Long = 
 
     /** [canceled] is Android's FLAG_CANCELED: the touch was not intended. */
     fun up(pointerId: Int, canceled: Boolean, timeMs: Long) {
-        if (pointerId == pen) {
-            pen = null
-            lastPenMs = timeMs
+        if (pointerId == drawing) {
+            drawing = null
+            if (penDraws) lastPenMs = timeMs
             if (canceled) actions.cancelStroke(pointerId) else actions.finishStroke(pointerId)
         } else if (pointerId in activeFingers) {
             if (canceled || activeFingers.size == 1) {
@@ -91,9 +119,9 @@ class TouchRouter(private val actions: Actions, private val palmGuardMs: Long = 
 
     /** ACTION_CANCEL: the system took the whole gesture away. */
     fun cancel(timeMs: Long) {
-        pen?.let {
-            pen = null
-            lastPenMs = timeMs
+        drawing?.let {
+            drawing = null
+            if (penDraws) lastPenMs = timeMs
             actions.cancelStroke(it)
         }
         stopFingers(timeMs, palm = true)
@@ -105,6 +133,11 @@ class TouchRouter(private val actions: Actions, private val palmGuardMs: Long = 
     }
 
     private fun stopFingers(timeMs: Long, palm: Boolean) {
+        // Only for the pen: a finger that was drawing until now must have been the hand that holds it.
+        drawing?.takeIf { !penDraws }?.let {
+            drawing = null
+            actions.cancelStroke(it)
+        }
         if (activeFingers.isEmpty()) return
         activeFingers.clear()
         // After a longer time it was a deliberate move that the pen or the system interrupted.
@@ -115,6 +148,7 @@ class TouchRouter(private val actions: Actions, private val palmGuardMs: Long = 
     private companion object {
         const val UNDO_WITHIN_MS = 1_000L
         const val TAP_WITHIN_MS = 250L
+        const val SECOND_FINGER_MS = 300L
         const val NEVER = Long.MIN_VALUE
     }
 }

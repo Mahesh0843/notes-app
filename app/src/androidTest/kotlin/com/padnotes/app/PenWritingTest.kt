@@ -1,11 +1,13 @@
 package com.padnotes.app
 
+import android.content.Context
 import android.database.DatabaseUtils
 import android.database.sqlite.SQLiteDatabase
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.os.SystemClock
 import android.view.InputDevice
+import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
@@ -14,11 +16,14 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.lifecycle.ViewModelProvider
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.padnotes.app.editor.Tool
 import com.padnotes.app.ink.InkSurfaceView
+import com.padnotes.app.ink.boundsOf
 import com.padnotes.app.ui.editor.EditorViewModel
 import java.io.File
 import org.junit.Assert.assertEquals
@@ -39,6 +44,8 @@ class PenWritingTest {
     @get:Rule(order = 0)
     val emptyLibrary = object : ExternalResource() {
         override fun before() {
+            InstrumentationRegistry.getInstrumentation().targetContext
+                .getSharedPreferences("settings", Context.MODE_PRIVATE).edit().clear().commit()
             if (databaseFile.exists()) {
                 database { for (table in listOf("stroke", "page", "notebook", "folder")) execSQL("DELETE FROM $table") }
             }
@@ -98,7 +105,7 @@ class PenWritingTest {
         else -> null
     }
 
-    private fun send(action: Int, vararg touches: Touch, flags: Int = 0, now: Long = SystemClock.uptimeMillis()) {
+    private fun send(action: Int, vararg touches: Touch, flags: Int = 0, now: Long = SystemClock.uptimeMillis(), buttons: Int = 0) {
         if (action == MotionEvent.ACTION_DOWN) downTime = now
         val properties = touches.map { t ->
             MotionEvent.PointerProperties().apply { id = t.id; toolType = t.tool }
@@ -109,9 +116,14 @@ class PenWritingTest {
         val isPen = touches.any { it.tool == MotionEvent.TOOL_TYPE_STYLUS }
         val source = if (isPen) InputDevice.SOURCE_STYLUS or InputDevice.SOURCE_TOUCHSCREEN else InputDevice.SOURCE_TOUCHSCREEN
         val event = MotionEvent.obtain(
-            downTime, now, action, touches.size, properties, coords, 0, 0, 1f, 1f, 0, 0, source, flags,
+            downTime, now, action, touches.size, properties, coords, 0, buttons, 1f, 1f, 0, 0, source, flags,
         )
-        compose.runOnUiThread { surface.dispatchTouchEvent(event) }
+        compose.runOnUiThread {
+            // Through the activity, which watches for pen buttons.
+            val at = IntArray(2).also(surface::getLocationInWindow)
+            event.offsetLocation(at[0].toFloat(), at[1].toFloat())
+            surface.rootView.dispatchTouchEvent(event)
+        }
         event.recycle()
         SystemClock.sleep(8)
     }
@@ -410,6 +422,164 @@ class PenWritingTest {
         compose.waitUntil(10_000) { compose.onAllNodesWithText(NOTEBOOK).fetchSemanticsNodes().isNotEmpty() }
         SystemClock.sleep(1_000)
         screenshot("21-library")
+    }
+
+    private fun path(vararg points: Pair<Float, Float>, buttons: Int = 0) {
+        send(MotionEvent.ACTION_DOWN, pen(points[0].first, points[0].second), buttons = buttons)
+        for ((from, to) in points.toList().zipWithNext()) {
+            for (i in 1..10) {
+                val x = from.first + (to.first - from.first) * i / 10
+                val y = from.second + (to.second - from.second) * i / 10
+                send(MotionEvent.ACTION_MOVE, pen(x, y), buttons = buttons)
+            }
+        }
+        send(MotionEvent.ACTION_UP, pen(points.last().first, points.last().second), buttons = buttons)
+    }
+
+    /** A loop around the line that [drawLine] draws from midX - 200 to midX + 200 at height [y]. */
+    private fun circle(y: Float, buttons: Int = 0) = path(
+        midX - 260 to y - 50, midX + 260 to y - 50, midX + 260 to y + 50, midX - 260 to y + 50, buttons = buttons,
+    )
+
+    private val selected get() = editor.state.value.page!!.editor.selection.value
+
+    @Test
+    fun lassoMovesResizesRecoloursAndUndoes() {
+        drawLine(midX - 200, midX + 200, midY - 150)
+        drawLine(midX - 200, midX + 200, midY + 150)
+        waitForStored(2)
+        compose.onNodeWithContentDescription("Lasso").performClick()
+        circle(midY - 150)
+        assertEquals(listOf(strokes[0].id), selected.map { it.id })
+        assertEquals("the loop is not ink", 2, strokes.size)
+        screenshot("22-selected")
+
+        // Drag it down by 100, looking at it half way.
+        send(MotionEvent.ACTION_DOWN, pen(midX, midY - 150))
+        for (i in 1..20) send(MotionEvent.ACTION_MOVE, pen(midX, midY - 150 + i * 5))
+        val dragging = screenshot("23-dragging")
+        assertTrue("ink must follow the pen", dragging.darkest(midX - 100, midY - 50) < 0.3f)
+        assertTrue("and leave its place", dragging.darkest(midX - 100, midY - 150) > 0.9f)
+        assertTrue("other ink stays", dragging.darkest(midX - 100, midY + 150) < 0.3f)
+        send(MotionEvent.ACTION_UP, pen(midX, midY - 50))
+        compose.waitUntil(5_000) { viewport.toViewY(boundsOf(selected)!!.top) > midY - 70 }
+        assertTrue(screenshot("24-moved").darkest(midX - 100, midY - 50) < 0.3f)
+
+        compose.onNodeWithContentDescription("Undo").performClick()
+        val undone = screenshot("25-move-undone")
+        assertTrue(undone.darkest(midX - 100, midY - 150) < 0.3f)
+        assertTrue(undone.darkest(midX - 100, midY - 50) > 0.9f)
+
+        // Pull the lower right corner towards the upper left one.
+        val density = surface.resources.displayMetrics.density
+        val ink = boundsOf(selected)!!
+        val right = viewport.toViewX(ink.right) + 8 * density
+        val bottom = viewport.toViewY((ink.top + ink.bottom) / 2) + 24 * density
+        path(right to bottom, right - 200 to bottom)
+        val width = boundsOf(selected)!!.width
+        assertTrue("$width of ${ink.width}", width < ink.width * 0.7f)
+
+        val color = selected.single().stroke.brush.colorIntArgb
+        // The toolbar has no colours while the lasso is chosen, so there is only one "Red".
+        compose.onNodeWithContentDescription("Red").performClick()
+        compose.waitForIdle()
+        assertTrue(selected.single().stroke.brush.colorIntArgb != color)
+        screenshot("26-recoloured")
+        compose.onNodeWithText("Delete").performClick()
+        waitForStored(1)
+        compose.onNodeWithContentDescription("Undo").performClick()
+        waitForStored(2)
+    }
+
+    @Test
+    fun cutInkCanBePastedOnAnotherPage() {
+        drawLine(midX - 200, midX + 200, midY)
+        waitForStored(1)
+        compose.onNodeWithContentDescription("Lasso").performClick()
+        circle(midY)
+        compose.onNodeWithText("Cut").performClick()
+        waitForStored(0)
+        compose.onNodeWithContentDescription("Add page").performClick()
+        compose.waitUntil(5_000) { pageIndex() == 1 }
+        compose.onNodeWithContentDescription("Paste").performClick()
+        waitForStored(1)
+        assertEquals(1, strokes.size)
+        assertTrue(screenshot("27-pasted").darkest(midX - 100, midY) < 0.3f)
+        // Tapping beside it ends the selection.
+        path(midX to midY + 300)
+        assertTrue(selected.isEmpty())
+        compose.waitForIdle()
+        compose.onNodeWithText("Cut").assertDoesNotExist()
+    }
+
+    @Test
+    fun penButtonsWorkInTheVeryMomentThePenTouches() {
+        drawLine(midX - 200, midX + 200, midY)
+        waitForStored(1)
+        // The second button is the lasso while held. What it selected can then be dragged without it.
+        circle(midY, buttons = MotionEvent.BUTTON_STYLUS_SECONDARY)
+        assertEquals(1, selected.size)
+        path(midX to midY, midX to midY + 100)
+        assertEquals("the pen must drag, not write", 1, strokes.size)
+        assertEquals(viewport.toPageY(midY + 100), strokes.single().bounds!!.top, 6f)
+        // Writing elsewhere ends the selection.
+        drawLine(midX - 200, midX + 200, midY - 200)
+        waitForStrokes(2)
+        assertTrue(selected.isEmpty())
+        // The first button erases while held.
+        path(midX to midY - 250, midX to midY - 150, buttons = MotionEvent.BUTTON_STYLUS_PRIMARY)
+        waitForStrokes(1)
+        drawLine(midX - 200, midX + 200, midY - 200)
+        waitForStrokes(2)
+    }
+
+    @Test
+    fun aButtonReportedAsKeyCanBeSetUp() {
+        fun press(action: Int) = InstrumentationRegistry.getInstrumentation().sendKeySync(KeyEvent(action, KeyEvent.KEYCODE_PAGE_DOWN))
+        fun press() { press(KeyEvent.ACTION_DOWN); press(KeyEvent.ACTION_UP) }
+        press()
+        assertEquals("unknown keys do nothing", Tool.PEN, editor.tools.value.tool)
+        compose.onNodeWithContentDescription("More").performClick()
+        compose.onNodeWithText("Settings").performClick()
+        compose.onNodeWithText("Find a pen button").performScrollTo().performClick()
+        compose.waitForIdle()
+        press()
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("Pen button “PAGE_DOWN”").fetchSemanticsNodes().isNotEmpty() }
+        screenshot("28-button-found")
+        compose.onNodeWithText("Switch between eraser and pen").performClick()
+        compose.waitForIdle()
+        screenshot("29-settings")
+        compose.onNodeWithText("Back").performScrollTo().performClick()
+        awaitSurface()
+        SystemClock.sleep(500)
+        press()
+        compose.waitUntil(5_000) { editor.tools.value.tool == Tool.ERASER }
+        press()
+        compose.waitUntil(5_000) { editor.tools.value.tool == Tool.PEN }
+    }
+
+    @Test
+    fun aFingerWritesWhenThatIsTurnedOn() {
+        fun line() {
+            send(MotionEvent.ACTION_DOWN, finger(0, midX - 200, midY))
+            for (i in 1..20) send(MotionEvent.ACTION_MOVE, finger(0, midX - 200 + i * 20, midY))
+            send(MotionEvent.ACTION_UP, finger(0, midX + 200, midY))
+        }
+        line()
+        assertEquals("off at first", 0, strokes.size)
+        compose.onNodeWithContentDescription("More").performClick()
+        compose.onNodeWithText("Settings").performClick()
+        compose.onNodeWithText("Draw with one finger").performClick()
+        compose.onNodeWithText("Back").performClick()
+        awaitSurface()
+        SystemClock.sleep(500)
+        line()
+        waitForStored(1)
+        assertTrue(screenshot("30-finger").darkest(midX, midY) < 0.3f)
+        val before = viewport.scale
+        pinchOpen(120f)
+        assertTrue("two fingers still zoom", viewport.scale > before * 1.3f)
+        assertEquals("and do not draw", 1, strokes.size)
     }
 
     private companion object {

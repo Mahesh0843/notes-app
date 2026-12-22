@@ -72,7 +72,7 @@ private sealed interface Ask {
 }
 
 @Composable
-fun LibraryScreen(viewModel: LibraryViewModel, onOpen: (String) -> Unit, onOpenDiagnostics: () -> Unit) {
+fun LibraryScreen(viewModel: LibraryViewModel, onOpen: (String) -> Unit, onOpenDiagnostics: () -> Unit, onOpenSettings: () -> Unit) {
     val content by viewModel.content.collectAsStateWithLifecycle()
     val chosen by viewModel.section.collectAsStateWithLifecycle()
     val notice by viewModel.notice.collectAsStateWithLifecycle()
@@ -97,7 +97,7 @@ fun LibraryScreen(viewModel: LibraryViewModel, onOpen: (String) -> Unit, onOpenD
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val wide = maxWidth >= 600.dp
             Row(Modifier.fillMaxSize()) {
-                if (wide) Sidebar(sections, section, select, { ask = Ask.NewFolder }, onOpenDiagnostics)
+                if (wide) Sidebar(sections, section, select, { ask = Ask.NewFolder }, onOpenDiagnostics, onOpenSettings)
                 Column(Modifier.weight(1f).padding(horizontal = 16.dp)) {
                     Header(
                         title = sections.firstOrNull { it.first == section }?.second.orEmpty(),
@@ -114,7 +114,7 @@ fun LibraryScreen(viewModel: LibraryViewModel, onOpen: (String) -> Unit, onOpenD
                             TextButton(onClick = { ask = Ask.EmptyTrash }) { Text(stringResource(R.string.empty_trash)) }
                         }
                     }
-                    if (!wide) NarrowSections(sections, section, select) { ask = Ask.NewFolder }
+                    if (!wide) NarrowSections(sections, section, select, { ask = Ask.NewFolder }, onOpenSettings)
                     if (library != null) Shelf(viewModel, library, section, onOpen) { ask = it }
                 }
             }
@@ -131,6 +131,7 @@ private fun Sidebar(
     onSelect: (Section) -> Unit,
     onNewFolder: () -> Unit,
     onOpenDiagnostics: () -> Unit,
+    onOpenSettings: () -> Unit,
 ) = Column(Modifier.width(240.dp).padding(12.dp)) {
     Text(
         stringResource(R.string.app_name),
@@ -147,6 +148,7 @@ private fun Sidebar(
         }
         TextButton(onClick = onNewFolder) { Text(stringResource(R.string.new_folder)) }
     }
+    TextButton(onClick = onOpenSettings) { Text(stringResource(R.string.settings)) }
     TextButton(onClick = onOpenDiagnostics) { Text(stringResource(R.string.open_diagnostics)) }
     Text(
         stringResource(R.string.version, BuildConfig.VERSION_NAME),
@@ -162,11 +164,13 @@ private fun NarrowSections(
     selected: Section,
     onSelect: (Section) -> Unit,
     onNewFolder: () -> Unit,
+    onOpenSettings: () -> Unit,
 ) = LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
     items(sections) { (section, name) ->
         FilterChip(section == selected, onClick = { onSelect(section) }, label = { Text(name) })
     }
     item { TextButton(onClick = onNewFolder) { Text(stringResource(R.string.new_folder)) } }
+    item { TextButton(onClick = onOpenSettings) { Text(stringResource(R.string.settings)) } }
 }
 
 @Composable

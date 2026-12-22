@@ -1,22 +1,23 @@
 package com.padnotes.app.ink
 
-import androidx.ink.brush.Brush
-import androidx.ink.brush.SelfOverlap
-import androidx.ink.brush.StockBrushes
 import androidx.ink.geometry.AffineTransform
 import androidx.ink.geometry.ImmutableTriangle
 import androidx.ink.geometry.ImmutableVec
 import androidx.ink.geometry.Intersection.intersects
+import androidx.ink.strokes.MutableStrokeInputBatch
 import androidx.ink.strokes.Stroke
+import androidx.ink.strokes.StrokeInput
 import com.padnotes.app.editor.Area
 import com.padnotes.app.editor.Edit
+import com.padnotes.app.editor.Loop
+import com.padnotes.app.editor.Move
+import com.padnotes.app.editor.Nib
 import com.padnotes.app.editor.PageSize
 import com.padnotes.app.editor.PaperTemplate
-import com.padnotes.app.editor.Tool
 import kotlin.math.hypot
 
 /** A finished stroke. Everything is in page units. [zOrder] is its place in the drawing order. */
-class PageStroke(val id: String, val zOrder: Long, val tool: Tool, val stroke: Stroke) {
+class PageStroke(val id: String, val zOrder: Long, val nib: Nib, val stroke: Stroke) {
     val bounds: Area? = stroke.shape.computeBoundingBox()?.let { Area(it.xMin, it.yMin, it.xMax, it.yMax) }
 
     /** Whether an eraser of the given [radius], moved between two points, touches the ink itself. */
@@ -34,6 +35,56 @@ class PageStroke(val id: String, val zOrder: Long, val tool: Tool, val stroke: S
         val d = ImmutableVec(x1 + alongX - alongY, y1 + alongY + alongX)
         return ImmutableTriangle(a, b, c).intersects(stroke.shape, AffineTransform.IDENTITY) ||
             ImmutableTriangle(a, c, d).intersects(stroke.shape, AffineTransform.IDENTITY)
+    }
+
+    /** Whether more than half of the stroke lies in the [loop]. */
+    fun isInside(loop: Loop): Boolean {
+        if (bounds?.overlaps(loop.bounds) != true) return false
+        val inputs = stroke.inputs
+        val point = StrokeInput()
+        val step = maxOf(1, inputs.size / SAMPLES)
+        var inside = 0
+        var all = 0
+        for (i in 0 until inputs.size step step) {
+            inputs.populate(i, point)
+            if (loop.contains(point.x, point.y)) inside++
+            all++
+        }
+        return inside * 2 > all
+    }
+
+    fun recolored(color: Int) = PageStroke(id, zOrder, nib, stroke.copy(stroke.brush.copyWithColorIntArgb(color)))
+
+    /** The same stroke elsewhere or in another size. The line's width is resized with it. */
+    fun moved(move: Move, id: String = this.id, zOrder: Long = this.zOrder): PageStroke {
+        val old = stroke.inputs
+        val new = MutableStrokeInputBatch()
+        val point = StrokeInput()
+        var lastX = Float.NaN
+        var lastY = Float.NaN
+        var lastTime = -1L
+        for (i in 0 until old.size) {
+            old.populate(i, point)
+            val x = move.x(point.x)
+            val y = move.y(point.y)
+            // The ink library refuses equal points. Rounding can make two that were very close equal.
+            if (x == lastX && y == lastY && point.elapsedTimeMillis == lastTime) continue
+            new.add(
+                point.toolType, x, y, point.elapsedTimeMillis,
+                // The hand still moved as far as before, on which the shape of the line depends a little.
+                point.strokeUnitLengthCm / move.scale,
+                point.pressure, point.tiltRadians, point.orientationRadians,
+            )
+            lastX = x
+            lastY = y
+            lastTime = point.elapsedTimeMillis
+        }
+        val brush = stroke.brush
+        return PageStroke(id, zOrder, nib, Stroke(brushFor(nib, brush.colorIntArgb, brush.size * move.scale), new))
+    }
+
+    private companion object {
+        const val SAMPLES = 64
     }
 }
 
@@ -69,21 +120,7 @@ class PageDocument(val size: PageSize = PageSize.A4, template: PaperTemplate = P
     }
 }
 
-/** Smallest detail kept in a stroke's outline, in page units. Below one pixel even at full zoom. */
-private const val EPSILON = 0.05f
-
-/**
- * The brush versions are fixed on purpose. Strokes are stored as pen input and drawn anew when a page is
- * opened, so a newer brush would change the look of old notes. See StrokeCodec before changing them.
- */
-fun brushFor(tool: Tool, color: Int, size: Float, epsilon: Float = EPSILON): Brush = Brush.createWithColorIntArgb(
-    family = when (tool) {
-        Tool.PEN -> StockBrushes.pressurePen(StockBrushes.PressurePenVersion.V1)
-        // DISCARD: crossing your own highlight does not make it darker.
-        Tool.HIGHLIGHTER -> StockBrushes.highlighter(SelfOverlap.DISCARD, StockBrushes.HighlighterVersion.V1)
-        Tool.ERASER -> error("The eraser has no brush")
-    },
-    colorIntArgb = color,
-    size = size,
-    epsilon = epsilon,
-)
+/** The smallest area around all [strokes]. */
+fun boundsOf(strokes: List<PageStroke>): Area? = strokes.mapNotNull { it.bounds }.reduceOrNull { a, b ->
+    Area(minOf(a.left, b.left), minOf(a.top, b.top), maxOf(a.right, b.right), maxOf(a.bottom, b.bottom))
+}

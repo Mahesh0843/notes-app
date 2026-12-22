@@ -3,8 +3,10 @@ package com.padnotes.app.ink
 import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Canvas
+import android.graphics.DashPathEffect
 import android.graphics.Matrix
 import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.RenderNode
 import android.view.View
 import androidx.core.graphics.withClip
@@ -12,6 +14,9 @@ import androidx.core.graphics.withMatrix
 import androidx.core.graphics.withSave
 import androidx.ink.rendering.android.canvas.CanvasStrokeRenderer
 import com.padnotes.app.editor.InkCache
+import com.padnotes.app.editor.Loop
+import com.padnotes.app.editor.Move
+import com.padnotes.app.editor.SelectionFrame
 import com.padnotes.app.editor.Viewport
 import com.padnotes.app.editor.ViewportLimits
 import kotlin.math.ceil
@@ -44,6 +49,25 @@ class DryInkView(context: Context, document: PageDocument) : View(context) {
         style = Paint.Style.STROKE
         strokeWidth = 1.5f * density
     }
+    private val selectionPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = SELECTION
+        style = Paint.Style.STROKE
+        strokeWidth = 1.5f * density
+        pathEffect = DashPathEffect(floatArrayOf(6 * density, 4 * density), 0f)
+    }
+    private val handlePaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val loopPath = Path()
+
+    /** The loop being drawn with the lasso. Call [invalidate] after changing it. */
+    var loop: Loop? = null
+
+    /** The frame around the selected ink, asked for whenever this view is drawn. */
+    var selectionFrame: () -> SelectionFrame? = { null }
+
+    /** These strokes are being dragged: they are drawn on top, moved by [draggedBy]. */
+    private var dragged = emptySet<String>()
+    private var draggedBy = Move.NONE
+
     private var eraserX = Float.NaN
     private var eraserY = Float.NaN
     private var eraserRadius = 0f
@@ -84,6 +108,15 @@ class DryInkView(context: Context, document: PageDocument) : View(context) {
         invalidate()
     }
 
+    /** Shows the strokes with the given [ids] elsewhere, without changing the page. */
+    fun showDragged(ids: Set<String>, move: Move) {
+        // The image must be drawn anew without them, but only once.
+        if (ids != dragged) cache = null
+        dragged = ids
+        draggedBy = move
+        invalidate()
+    }
+
     fun onDocumentChanged(change: PageDocument.Change) {
         if (change == PageDocument.Change.REPLACED) cache = null
         onPenDown()
@@ -114,8 +147,10 @@ class DryInkView(context: Context, document: PageDocument) : View(context) {
             } else {
                 drawStrokes(this, v, from = 0, visible = null)
             }
+            if (dragged.isNotEmpty()) drawDragged(this, v)
         }
         canvas.drawRect(v.offsetX, v.offsetY, right, bottom, edgePaint)
+        drawSelection(canvas, v)
         if (!eraserX.isNaN()) canvas.drawCircle(eraserX, eraserY, eraserRadius, eraserPaint)
     }
 
@@ -155,8 +190,43 @@ class DryInkView(context: Context, document: PageDocument) : View(context) {
         canvas.withMatrix(pageToView) {
             for (i in from until strokes.size) {
                 val bounds = strokes[i].bounds ?: continue
+                if (strokes[i].id in dragged) continue
                 if (visible != null && !visible.pageArea.overlaps(bounds)) continue
                 renderer.draw(this, strokes[i].stroke, pageToView)
+            }
+        }
+    }
+
+    private fun drawDragged(canvas: Canvas, v: Viewport) {
+        pageToView.setScale(v.scale * draggedBy.scale, v.scale * draggedBy.scale)
+        pageToView.postTranslate(v.toViewX(draggedBy.dx), v.toViewY(draggedBy.dy))
+        canvas.withMatrix(pageToView) {
+            for (stroke in document.strokes) if (stroke.id in dragged) renderer.draw(this, stroke.stroke, pageToView)
+        }
+    }
+
+    private fun drawSelection(canvas: Canvas, v: Viewport) {
+        loop?.let {
+            loopPath.rewind()
+            for (i in 0 until it.size) {
+                val x = v.toViewX(it.x(i))
+                val y = v.toViewY(it.y(i))
+                if (i == 0) loopPath.moveTo(x, y) else loopPath.lineTo(x, y)
+            }
+            canvas.drawPath(loopPath, selectionPaint)
+        }
+        val frame = selectionFrame()?.let { draggedBy.of(it.frame) } ?: return
+        val left = v.toViewX(frame.left)
+        val top = v.toViewY(frame.top)
+        val right = v.toViewX(frame.right)
+        val bottom = v.toViewY(frame.bottom)
+        canvas.drawRect(left, top, right, bottom, selectionPaint)
+        for (x in floatArrayOf(left, right)) {
+            for (y in floatArrayOf(top, bottom)) {
+                handlePaint.color = SELECTION
+                canvas.drawCircle(x, y, HANDLE_DP * density, handlePaint)
+                handlePaint.color = HANDLE_FILL
+                canvas.drawCircle(x, y, (HANDLE_DP - 1.5f) * density, handlePaint)
             }
         }
     }
@@ -171,6 +241,9 @@ class DryInkView(context: Context, document: PageDocument) : View(context) {
     private companion object {
         const val PAPER_EDGE = 0x33000000
         const val ERASER_RING = 0x99000000.toInt()
+        const val SELECTION = 0xFF1F6FEB.toInt()
+        const val HANDLE_FILL = 0xFFFFFFFF.toInt()
+        const val HANDLE_DP = 6f
         const val SETTLE_AT = 32
         const val SETTLE_AFTER_MS = 1_000L
     }

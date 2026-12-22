@@ -5,6 +5,8 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.view.View.MeasureSpec
 import com.padnotes.app.editor.Edit
+import com.padnotes.app.editor.Move
+import com.padnotes.app.editor.Nib
 import com.padnotes.app.editor.PageSize
 import com.padnotes.app.editor.PaperTemplate
 import com.padnotes.app.editor.Tool
@@ -72,7 +74,7 @@ class PageRepositoryTest {
     @Test
     fun `strokes come back looking the same after a restart`() = test {
         val pen = testStroke("a", 0, ToolState().withStyle { copy(size = 4.5f) }, pressure = 0.9f) { 300f + 90 * sin(it / 9f) }
-        val highlight = testStroke("b", 1, ToolState(tool = Tool.HIGHLIGHTER)) { 300f }
+        val highlight = testStroke("b", 1, ToolState(Tool.HIGHLIGHTER)) { 300f }
         val before = repository()
         val page = firstPage(before)
         before.save(page.id, Edit(added = listOf(pen, highlight)))
@@ -81,7 +83,7 @@ class PageRepositoryTest {
         val after = firstPage(restart())
         assertEquals(page.id, after.id)
         assertEquals(listOf("a", "b"), after.strokes.map { it.id })
-        assertEquals(listOf(Tool.PEN, Tool.HIGHLIGHTER), after.strokes.map { it.tool })
+        assertEquals(listOf(Tool.PEN, Tool.HIGHLIGHTER), after.strokes.map { it.nib.tool })
         // The ink library stores positions in 1/8192 of the stroke's size, here 0.1 of a page unit.
         val written = pen.stroke.inputs
         val read = after.strokes[0].stroke.inputs
@@ -175,5 +177,31 @@ class PageRepositoryTest {
         view.layout(0, 0, 1_000, 1_000)
         view.show(Viewport(1f, 0f, 0f), ViewportLimits(1_000f, 1_000f, 0f, PageSize.A4), moving = false)
         return Bitmap.createBitmap(1_000, 1_000, Bitmap.Config.ARGB_8888).also { view.draw(Canvas(it)) }
+    }
+
+    @Test
+    fun `every kind of pen is stored`() = runBlocking {
+        val repository = repository()
+        val page = firstPage(repository)
+        val strokes = Nib.entries.mapIndexed { i, nib -> testStroke("$nib", i.toLong(), nib = nib) { 100f + i * 50 } }
+        repository.save(page.id, Edit(added = strokes))
+        repository.flush()
+        val after = checkNotNull(restart().load(page.id))
+        assertEquals(Nib.entries.toList(), after.strokes.map { it.nib })
+        assertEquals(listOf("pen", "pen-even", "pen-low", "pen-medium", "pen-high", "highlighter"), Nib.entries.map { it.key })
+    }
+
+    @Test
+    fun `a moved stroke replaces the stored one`() = runBlocking {
+        val repository = repository()
+        val page = firstPage(repository)
+        val stroke = testStroke("a", 0) { 100f }
+        val moved = stroke.moved(Move(0.5f, 0f, 300f))
+        repository.save(page.id, Edit(added = listOf(stroke)))
+        repository.save(page.id, Edit(added = listOf(moved), removed = listOf(stroke)))
+        repository.flush()
+        val after = checkNotNull(restart().load(page.id)).strokes.single()
+        assertEquals(moved.bounds!!.top, after.bounds!!.top, 0.2f)
+        assertEquals(moved.stroke.brush.size, after.stroke.brush.size, 0f)
     }
 }

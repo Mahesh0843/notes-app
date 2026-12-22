@@ -96,8 +96,9 @@ pen diagnostics.
 |---|---|
 | Pen tip | Current tool |
 | Pen hover, if reported | Small nib preview |
-| Pen button | Set after milestone 0; intended as hold = eraser, configurable |
-| One finger | Pan |
+| Pen buttons | First: erase while held. Second: lasso while held. Any button can be changed in the settings |
+| Pen on selected ink | Move it; on a corner of the frame, resize it |
+| One finger | Pan, or draw if turned on in the settings |
 | Two fingers | Pan and zoom |
 | Two-finger tap / three-finger tap | Undo / redo |
 | Palm while the pen is active | Ignored |
@@ -224,11 +225,12 @@ Each one ends with something you can install and try. Do not start one until the
 
 Milestones 0–2 decide whether the app is worth using. Milestones 0–3 are already a usable notebook.
 
-**Open from milestone 0:** no pen report from the real tablet has been recorded yet. Milestone 1 does not
-depend on it, but button mapping and the pressure setting in milestone 4 do.
+**Open from milestone 0:** no pen report from the real tablet has been recorded yet. Milestone 4 was therefore
+built without assuming how the Focus Pen reports its buttons, and its pressure levels are not tuned to the
+real pen. Both must be checked on the tablet.
 
 **Found in milestone 1:** the ink library's standard pen (1.0.0) widens only above 80% pressure. A pen that
-follows the whole range needs a custom brush, which is still an experimental part of that library.
+follows the whole range needs a custom brush. Milestone 4 adds these.
 
 **Found in milestone 2:**
 
@@ -242,6 +244,18 @@ follows the whole range needs a custom brush, which is still an experimental par
 - A damaged database file is moved aside and reported, never deleted (Android's default is to delete it).
 - Covers are pictures of the first page, so there is no cover colour. Folders are not nested.
 - Dark paper is left for later, as it needs an answer for black ink. Search comes with milestone 6.
+
+**Decided in milestone 4:**
+
+- Each pressure level is a brush of its own, stored by name with every stroke. The levels must never be
+  retuned, as that would change old notes; a new level gets a new name.
+- Buttons are read both as button states and as keys. The standard stylus buttons work at once. Any other
+  is learned by pressing it once in the settings, as it could also be a key on a keyboard.
+- Moving or resizing calculates strokes anew from the pen input instead of storing a transformation, so
+  eraser, lasso, saving and export need no special handling. Only uniform resizing is possible.
+- A selection stays until the pen touches elsewhere, whatever the tool, so that a held lasso button can be
+  released before dragging.
+- The gesture for undo and redo can be turned off, as planned.
 
 ## 7. Performance targets
 
@@ -259,7 +273,7 @@ These are goals to measure on the tablet, not measured results.
 
 | Risk | Response |
 |---|---|
-| Pen buttons not visible to third-party apps | Found in milestone 0; toolbar covers everything |
+| Pen buttons not visible to third-party apps | Checked with *Find a pen button* in the settings; the toolbar covers everything |
 | Latency worse than Xiaomi's own apps | Test in milestone 1, before building features; try motion prediction and refresh-rate requests |
 | Ink may not draw correctly to a PDF canvas, since its renderer can use GPU meshes | Test early in milestone 5; fall back to stroke outlines as paths, then to a 300 dpi image |
 | HyperOS stops background work | Save in the foreground; treat recognition as resumable |

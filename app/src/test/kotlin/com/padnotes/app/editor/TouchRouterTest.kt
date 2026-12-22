@@ -148,4 +148,52 @@ class TouchRouterTest {
         touch(fingers = 2, liftedAt = 150)
         assertEquals("stopMoving", calls.last())
     }
+
+    @Test
+    fun `one finger draws when that is turned on`() {
+        router.fingersDraw = true
+        router.down(0, Pointer.FINGER, 0)
+        router.move(10)
+        router.up(0, canceled = false, 20)
+        expect("start0", "extend0", "finish0")
+    }
+
+    @Test
+    fun `a second finger turns drawing into moving, and a quick one into a tap`() {
+        router.fingersDraw = true
+        fingersTravel = false
+        router.down(0, Pointer.FINGER, 0)
+        router.down(1, Pointer.FINGER, 40)
+        router.up(1, canceled = false, 80)
+        router.up(0, canceled = false, 90)
+        expect("start0", "cancel0", "startMoving", "fingers", "fingers", "fingers", "stopMoving", "tap2")
+    }
+
+    @Test
+    fun `a hand resting while a finger draws is ignored`() {
+        router.fingersDraw = true
+        router.down(0, Pointer.FINGER, 0)
+        router.down(1, Pointer.FINGER, 1_000)
+        router.move(1_010)
+        router.up(1, canceled = false, 1_020)
+        router.up(0, canceled = false, 1_030)
+        expect("start0", "extend0", "finish0")
+    }
+
+    @Test
+    fun `the pen takes over from a finger, on the glass or above it`() {
+        router.fingersDraw = true
+        router.down(0, Pointer.FINGER, 0)
+        router.down(1, Pointer.PEN, 100)
+        router.up(0, canceled = false, 150)
+        router.up(1, canceled = false, 200)
+        expect("start0", "cancel0", "start1", "finish1")
+        router.down(0, Pointer.FINGER, 1_000)
+        router.penHover(1_050)
+        router.move(1_060)
+        expect("start0", "cancel0")
+        router.up(0, canceled = false, 1_070)
+        router.down(0, Pointer.FINGER, 1_200)
+        expect()
+    }
 }

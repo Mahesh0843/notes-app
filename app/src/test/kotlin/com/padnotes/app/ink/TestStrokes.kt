@@ -3,6 +3,8 @@ package com.padnotes.app.ink
 import androidx.ink.brush.InputToolType
 import androidx.ink.strokes.MutableStrokeInputBatch
 import androidx.ink.strokes.Stroke
+import com.padnotes.app.editor.Nib
+import com.padnotes.app.editor.Tool
 import com.padnotes.app.editor.ToolState
 
 /** A real stroke from x = 100 to [endX], with the height given for each of its 201 points. */
@@ -12,6 +14,7 @@ fun testStroke(
     tools: ToolState = ToolState(),
     pressure: Float = 0.5f,
     endX: Float = 900f,
+    nib: Nib = if (tools.tool == Tool.HIGHLIGHTER) Nib.HIGHLIGHTER else Nib.PEN_MEDIUM,
     y: (Int) -> Float,
 ): PageStroke {
     val inputs = MutableStrokeInputBatch()
@@ -19,5 +22,5 @@ fun testStroke(
         inputs.add(InputToolType.STYLUS, 100f + i * (endX - 100f) / 200, y(i), i * 4L, pressure = pressure)
     }
     val style = tools.style!!
-    return PageStroke(id, z, tools.tool, Stroke(brushFor(tools.tool, style.color, style.size), inputs))
+    return PageStroke(id, z, nib, Stroke(brushFor(nib, style.color, style.size), inputs))
 }
