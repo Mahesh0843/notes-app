@@ -81,7 +81,8 @@ fun EditorScreen(viewModel: EditorViewModel, onBack: () -> Unit) {
             ToolBar(
                 tools,
                 viewModel::changeTools,
-                Modifier.align(Alignment.CenterStart).padding(start = 12.dp, top = 8.dp, bottom = 8.dp)
+                // At the top, so that the tools stay in place when the number of options below them changes.
+                Modifier.align(Alignment.TopStart).padding(start = 12.dp, top = 24.dp, bottom = 8.dp)
                     .onGloballyPositioned {
                         val b = it.boundsInParent()
                         surface?.setToolbarArea(RectF(b.left, b.top, b.right, b.bottom))

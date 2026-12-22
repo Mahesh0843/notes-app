@@ -86,8 +86,7 @@ class PenWritingTest {
         else -> null
     }
 
-    private fun send(action: Int, vararg touches: Touch, flags: Int = 0) {
-        val now = SystemClock.uptimeMillis()
+    private fun send(action: Int, vararg touches: Touch, flags: Int = 0, now: Long = SystemClock.uptimeMillis()) {
         if (action == MotionEvent.ACTION_DOWN) downTime = now
         val properties = touches.map { t ->
             MotionEvent.PointerProperties().apply { id = t.id; toolType = t.tool }
@@ -303,14 +302,16 @@ class PenWritingTest {
         waitForStored(1)
     }
 
-    /** Puts [count] fingers down and lifts them again at once. */
+    /** A tap of 10 ms per event, however slow the emulator is. */
     private fun tap(count: Int) {
+        var time = SystemClock.uptimeMillis()
+        fun next(): Long { time += 10; return time }
         val fingers = Array(count) { finger(it, midX + it * 120, midY + 200) }
         fun action(action: Int, i: Int) = action or (i shl MotionEvent.ACTION_POINTER_INDEX_SHIFT)
-        send(MotionEvent.ACTION_DOWN, fingers[0])
-        for (i in 1 until count) send(action(MotionEvent.ACTION_POINTER_DOWN, i), *fingers.copyOf(i + 1).requireNoNulls())
-        for (i in count - 1 downTo 1) send(action(MotionEvent.ACTION_POINTER_UP, i), *fingers.copyOf(i + 1).requireNoNulls())
-        send(MotionEvent.ACTION_UP, fingers[0])
+        send(MotionEvent.ACTION_DOWN, fingers[0], now = next())
+        for (i in 1 until count) send(action(MotionEvent.ACTION_POINTER_DOWN, i), *fingers.copyOf(i + 1).requireNoNulls(), now = next())
+        for (i in count - 1 downTo 1) send(action(MotionEvent.ACTION_POINTER_UP, i), *fingers.copyOf(i + 1).requireNoNulls(), now = next())
+        send(MotionEvent.ACTION_UP, fingers[0], now = next())
     }
 
     @Test
