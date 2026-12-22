@@ -21,6 +21,7 @@ import com.padnotes.app.ink.testStroke
 import com.tom_roush.pdfbox.cos.COSName
 import com.tom_roush.pdfbox.pdmodel.PDDocument
 import com.tom_roush.pdfbox.pdmodel.common.PDRectangle
+import com.tom_roush.pdfbox.pdmodel.common.PDStream
 import com.tom_roush.pdfbox.pdmodel.encryption.AccessPermission
 import com.tom_roush.pdfbox.pdmodel.interactive.annotation.PDAnnotationLink
 import com.tom_roush.pdfbox.pdmodel.interactive.documentnavigation.destination.PDPageFitDestination
@@ -127,6 +128,34 @@ class PdfTest {
             }
         }
         assertEquals("all text is still text", textOf(file), textOf(exported))
+    }
+
+    @Test
+    fun `a page that leaves its drawing state in disorder does not move the ink`() = runBlocking {
+        val file = samplePdf(File(temporary.root, "in.pdf"), pages = 3)
+        val disorder = listOf("q 0.5 0 0 0.5 50 50 cm q q", "Q Q 0.5 0 0 0.5 50 50 cm", "Q 0.5 0 0 0.5 50 50 cm q 1 0 0 1 9 9 cm")
+        PDDocument.load(file).use { document ->
+            document.pages.forEachIndexed { i, page ->
+                val old = page.contents.use { it.readBytes() }
+                page.setContents(PDStream(document, (disorder[i] + "\n").toByteArray().plus(old).inputStream()))
+            }
+            document.save(file)
+        }
+        val notebook = import(file)
+        val all = library.pages(notebook)
+        for (page in all) write(page.id, 300f)
+        val exported = exporter.export(ExportTarget.Notebook(notebook))
+        exported.copyTo(File("build/pdf-check/disorder.pdf"), overwrite = true)
+        PdfBoxSource(exported).use { result ->
+            all.forEachIndexed { i, page ->
+                val shown = pages.load(page.id)!!.toBitmap(1f, pdfs)
+                save(shown, "disorder-$i-shown")
+                val written = Bitmap.createBitmap(shown.width, shown.height, Bitmap.Config.ARGB_8888)
+                result.drawAll(i, written, page.width, page.height)
+                assertEquals("page $i on screen only", 0f, missing(shown, written), 0.01f)
+                assertEquals("page $i in the file only", 0f, missing(written, shown), 0.01f)
+            }
+        }
     }
 
     @Test

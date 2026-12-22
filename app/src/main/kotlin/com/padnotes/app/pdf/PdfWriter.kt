@@ -2,6 +2,7 @@ package com.padnotes.app.pdf
 
 import android.graphics.Color
 import android.graphics.Paint
+import android.util.Log
 import androidx.ink.geometry.MutableVec
 import com.padnotes.app.data.LoadedPage
 import com.padnotes.app.data.PageEntity
@@ -9,8 +10,10 @@ import com.padnotes.app.editor.PageSize
 import com.padnotes.app.editor.PaperTemplate
 import com.padnotes.app.ink.PageStroke
 import com.padnotes.app.ink.Paper
+import com.tom_roush.pdfbox.contentstream.operator.Operator
 import com.tom_roush.pdfbox.cos.COSDictionary
 import com.tom_roush.pdfbox.cos.COSName
+import com.tom_roush.pdfbox.pdfparser.PDFStreamParser
 import com.tom_roush.pdfbox.pdmodel.PDDocument
 import com.tom_roush.pdfbox.pdmodel.PDPage
 import com.tom_roush.pdfbox.pdmodel.PDPageContentStream
@@ -18,8 +21,11 @@ import com.tom_roush.pdfbox.pdmodel.PDPageContentStream.AppendMode
 import com.tom_roush.pdfbox.pdmodel.PDPageTree
 import com.tom_roush.pdfbox.pdmodel.PDResources
 import com.tom_roush.pdfbox.pdmodel.common.PDRectangle
+import com.tom_roush.pdfbox.pdmodel.common.PDStream
 import com.tom_roush.pdfbox.pdmodel.graphics.state.PDExtendedGraphicsState
+import java.io.ByteArrayInputStream
 import java.io.File
+import java.io.IOException
 import kotlin.math.round
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -94,10 +100,39 @@ class PdfWriter(private val scratch: File) {
         val blank = loaded.pdf != null || loaded.template == PaperTemplate.BLANK
         if (blank && loaded.strokes.isEmpty()) return
         val place = Placement(loaded.size, page.cropBox, page.rotation)
+        val leftOpen = isolate(page)
         PDPageContentStream(this, page, AppendMode.APPEND, true, true).use { content ->
+            repeat(leftOpen) { content.restoreGraphicsState() }
             if (!blank) content.print(loaded, place)
             for (stroke in loaded.strokes) content.fill(stroke, place)
         }
+    }
+
+    /**
+     * A page may change the scale, for example, and never change it back. That must not reach the ink.
+     * PDFBox encloses the page in one saved state, which is enough only if the page's own are in balance.
+     * Returns how many are still open at its end.
+     */
+    private fun PDDocument.isolate(page: PDPage): Int {
+        if (!page.hasContents()) return 0
+        var open = 0
+        var fewest = 0
+        try {
+            val parser = PDFStreamParser(page)
+            while (true) {
+                when (((parser.parseNextToken() ?: break) as? Operator)?.name) {
+                    "q" -> open++
+                    "Q" -> fewest = minOf(fewest, --open)
+                }
+            }
+        } catch (e: IOException) {
+            Log.w("PdfWriter", "Part of a page cannot be read", e) // Readers will stop here too.
+        }
+        if (fewest < 0) {
+            val saves = PDStream(this, ByteArrayInputStream("q\n".repeat(-fewest).toByteArray()))
+            page.setContents(listOf(saves) + page.contentStreams.asSequence())
+        }
+        return open - fewest
     }
 
     private fun PDPageContentStream.print(page: LoadedPage, place: Placement) {
