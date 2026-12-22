@@ -1,0 +1,252 @@
+# Notes app for Xiaomi Pad 7 + Focus Pen: design, architecture and plan
+
+Working name: **PadNotes**. The build prompt that implements this plan is in [PROMPT.md](PROMPT.md).
+
+## 1. Goal
+
+A native Android handwriting app that feels like paper: open it, touch the pen to the glass, write.
+Everything is stored on the tablet and works offline, with no account.
+
+**Priorities, in order:** (1) pen feel, (2) never lose ink, (3) speed of finding notes, (4) everything else.
+
+### In version 1
+
+- Notebooks, pages, paper templates (blank, ruled, grid, dotted)
+- Pen, highlighter, eraser, lasso (move, resize, recolour, copy, delete), undo/redo
+- Palm rejection, two-finger pan and zoom
+- PDF import and annotation; PDF and PNG export
+- Search over titles and handwriting
+- Backup to, and restore from, a single file
+
+### Left out of version 1
+
+Cloud sync, collaboration, audio recording, AI features, phone layout, iOS.
+The data model leaves room for sync, but none of it should be built yet.
+
+## 2. The hardware, and what it means for the app
+
+| Fact | Consequence |
+|---|---|
+| 11.2" class, 3200 × 2136, 3:2, ~345 ppi [1] | Design landscape first, support portrait. A full-screen bitmap is ~27 MB, so limit the number cached. |
+| Up to 144 Hz adaptive display [1] | 6.9 ms per frame at 144 Hz. HyperOS decides which apps get 144 Hz, so measure it. |
+| Touch sampled at 240 Hz with the Focus Pen [1] | Several pen samples arrive per frame. Read *historical* points or curves turn into polygons. |
+| Snapdragon 7+ Gen 3 [1] | Enough for GPU ink and on-device handwriting recognition. |
+| 8192 pressure levels [2] | Android reports pressure as a float, normally 0–1. Apply a user-adjustable curve. |
+| Focus Pen has 3 buttons: Focus, Primary, Secondary [3] | See the risk below. |
+| Xiaomi's 3 ms latency applies to its own apps; third-party support "may vary" [4] | Do not promise 3 ms. Use front-buffered ink plus prediction, then measure. |
+
+**Largest unknown: the pen buttons.** I found no Xiaomi documentation of what third-party apps receive
+when a button is pressed. It could be a stylus button state, a key event, or nothing. Milestone 0
+therefore builds a diagnostics screen and records real values from your pen before any button feature
+is designed. No core action may depend on a button. The Focus Pen Pro has no buttons at all and uses
+gestures instead [5], so the toolbar must always be sufficient.
+
+## 3. Experience design
+
+### Principles
+
+1. **Ink first.** The editor is mostly page. Controls float and fade while the pen is down.
+2. **Pen writes, fingers navigate.** No mode switch. Finger drawing is an opt-in setting.
+3. **No save button.** Each finished stroke is saved automatically.
+4. **Two taps maximum** to any tool, colour or width.
+
+### Screens
+
+**Library**
+
+```
+┌────────────┬──────────────────────────────────────────────┐
+│ PadNotes   │  All notes               [Search]   [+ New]  │
+│            │                                              │
+│ All notes  │  ┌──────┐  ┌──────┐  ┌──────┐  ┌──────┐      │
+│ Favourites │  │ page │  │ page │  │ page │  │ page │      │
+│ Trash      │  │ thumb│  │ thumb│  │ thumb│  │ thumb│      │
+│            │  └──────┘  └──────┘  └──────┘  └──────┘      │
+│ FOLDERS    │  Physics   Meeting   Sketches  Tax PDF       │
+│  College   │  Today     Yesterday 12 Dec    3 Dec         │
+│  Work      │                                              │
+└────────────┴──────────────────────────────────────────────┘
+```
+
+**Editor**
+
+```
+┌───────────────────────────────────────────────────────────┐
+│ ‹  Physics                       ↶ ↷   Pages  Export  ⋮   │
+│ ┌──┐                                                      │
+│ │✒ │                                                      │
+│ │🖍│                                                      │
+│ │⌫ │                    page                              │
+│ │⬚ │                                                      │
+│ ├──┤                                                      │
+│ │● │                                                      │
+│ │● │                                                      │
+│ │━ │                                              3 / 12  │
+│ └──┘                                                      │
+└───────────────────────────────────────────────────────────┘
+```
+
+The toolbar docks left or right, so it never sits under the writing hand. Tapping the selected tool
+again opens its colour and width options. Other screens: page overview grid, search, settings, and
+pen diagnostics.
+
+### Input map
+
+| Input | Action |
+|---|---|
+| Pen tip | Current tool |
+| Pen hover, if reported | Small nib preview |
+| Pen button | Set after milestone 0; intended as hold = eraser, configurable |
+| One finger | Pan |
+| Two fingers | Pan and zoom |
+| Two-finger tap / three-finger tap | Undo / redo |
+| Palm while the pen is active | Ignored |
+
+HyperOS has its own three-finger gestures (screenshot, for example), so redo also has a button and
+the gesture can be turned off.
+
+### Visual style
+
+- Quiet neutral interface; the user's ink is the most saturated thing on screen.
+- Light: background `#F4F3F0`, paper `#FFFFFF`, text `#1C1B1A`, accent `#2F5DA8`.
+- Dark: background `#161616`, surface `#222120`, text `#ECEAE6`, accent `#9DBCF0`.
+  Paper stays light by default, with dark paper as a per-notebook choice. Stored ink colours never change.
+- Default inks: black `#1C1B1A`, blue `#1F4FA3`, red `#B3261E`, green `#2E6B3A`. Highlighters: yellow, green, pink.
+- System font, 8 dp grid, touch targets at least 48 dp, content descriptions on every control.
+
+## 4. Technology
+
+| Area | Choice | Why |
+|---|---|---|
+| Platform | Native Kotlin | Web and cross-platform layers add latency and hide pen data |
+| UI | Jetpack Compose, Material 3 | Current standard; handles resizable windows |
+| Ink | `androidx.ink` 1.0.0 (stable) | Google's library: low-latency wet ink, brushes, geometry, serialisation |
+| Storage | Room (SQLite) | Transactions protect ink; full-text search is included |
+| Async / DI | Coroutines and Flow / Hilt | Conventional, testable |
+| PDF | Platform `PdfRenderer` and `PdfDocument` | No extra dependency |
+| Handwriting to text | ML Kit Digital Ink Recognition | On-device; ~20 MB model per language, downloaded once [6] |
+| SDK | `minSdk 33` | Android 13+ flags cancelled (palm) touches with `FLAG_CANCELED` [7] |
+
+Stable versions on Google's Maven repository, checked 22 December 2026: `androidx.ink` 1.0.0 (including
+`ink-storage` for saving strokes), `input-motionprediction` 1.0.1, Room 2.8.5, Compose BOM 2026.12.00,
+`digital-ink-recognition` 19.0.0, Android Gradle Plugin 9.5.3. Avoid the ink 1.1.0 alphas for now.
+
+Google's ink library is preferred over a hand-written OpenGL renderer because it already solves the
+hardest part of this project. It also avoids Xiaomi-only APIs, so the app will run on other tablets.
+
+## 5. Architecture
+
+One Gradle module at first, split into packages. Split into modules only when build times demand it.
+
+```
+ ui/library   ui/editor   ui/search   ui/settings   ui/diagnostics
+      │            │           │
+      └────── ViewModels (StateFlow in, events out) ──────┐
+                   │                                      │
+              editor/  tools, undo history, selection     │
+                   │                                      │
+   ink/  wet layer, dry renderer, input routing           │
+                   │                                      │
+      data/  repositories ── Room ── file store ◄─────────┘
+                   │
+      pdf/   recognition/   backup/     (background work)
+```
+
+Rules: `ui` never touches Room; `data` never imports Compose; `editor` logic is plain Kotlin and unit-testable.
+
+### Ink pipeline
+
+```
+Focus Pen → MotionEvent (with historical points)
+   → InputRouter: stylus → tool | finger → pan/zoom | palm → ignored
+   → WET LAYER   InProgressStrokes; low latency; drawn on top
+   → pen up: stroke finished
+        ├─► added to page state and DRY LAYER in the same frame (no flicker)
+        ├─► pushed to undo history
+        └─► queued to Room on a background thread
+```
+
+- **Wet layer:** only the stroke being drawn. Exactly one on screen.
+- **Dry layer:** finished strokes, cached in a bitmap and redrawn only when content or zoom settles.
+  During a pinch the cached bitmap is scaled, then re-rendered sharply when the pinch ends.
+- **Culling:** skip strokes whose bounds are outside the viewport.
+- **Coordinates:** stored in page units, never screen pixels, so zoom and rotation lose nothing.
+- **Cancelled strokes:** `ACTION_CANCEL` or `FLAG_CANCELED` removes the wet stroke and saves nothing.
+
+### Data model
+
+```
+Folder    id, parentId?, name, sortOrder, createdAt, updatedAt, deletedAt?
+Notebook  id, folderId?, title, coverColor, favorite, createdAt, updatedAt, deletedAt?
+Page      id, notebookId, position, width, height, template, paperColor,
+          pdfAssetId?, pdfPageIndex?, updatedAt
+Stroke    id, pageId, zOrder, brushFamily, colorArgb, size, epsilon,
+          points BLOB, minX, minY, maxX, maxY, formatVersion, createdAt
+Asset     id, sha256, mimeType, fileName, byteSize
+PageText  pageId, recognizedText, language, sourceUpdatedAt   (full-text indexed)
+```
+
+- IDs are UUIDs and deletes of notebooks and folders are soft, which gives a Trash now and allows sync later.
+- One row per stroke: saving is a small insert, not a rewrite of the page.
+- `formatVersion` allows the ink encoding to change without breaking old notes.
+- Room migrations are always written and tested. Destructive migration is forbidden.
+
+### Never losing ink
+
+- Each finished stroke is written promptly; pending writes are flushed in `onStop`.
+- SQLite write-ahead logging is on. A crash can lose at most the stroke being drawn and any write still queued.
+- Undo history is a list of commands (add, remove, transform, restyle) applied to both memory and database.
+- Backup is one `.padnotes` zip: a consistent database snapshot, assets, and a manifest with checksums.
+  Restore validates everything before replacing any data.
+
+## 6. Milestones
+
+Each one ends with something you can install and try. Do not start one until the previous passes on the tablet.
+
+| # | Deliverable | Done when |
+|---|---|---|
+| **0** | App skeleton, CI build, **pen diagnostics screen** | On your tablet, you have recorded pressure, tilt, hover, buttons, eraser and refresh rate |
+| **1** | One page: pen, highlighter, palm rejection, zoom | You write half a page with your palm resting and get no stray marks, gaps or flicker |
+| **2** | Saving, stroke eraser, undo/redo | Force-stopping the app right after writing keeps the finished strokes |
+| **3** | Library, notebooks, pages, templates, trash | 50 notebooks scroll smoothly; a deleted notebook can be restored |
+| **4** | Lasso, pen button mapping, pressure setting | Selections move and undo correctly; buttons do what milestone 0 showed is possible |
+| **5** | PDF import, annotation and export | A 100-page PDF opens without running out of memory; exported ink lines up in another reader |
+| **6** | Handwriting search | Works in airplane mode after the model download |
+| **7** | Backup, restore, accessibility, polish | A backup restored on a clean install matches the original |
+
+Milestones 0–2 decide whether the app is worth using. Milestones 0–3 are already a usable notebook.
+
+## 7. Performance targets
+
+These are goals to measure on the tablet, not measured results.
+
+| Measure | Target |
+|---|---|
+| Pen-to-ink latency | No visible gap at normal writing speed; film at 240 fps to compare with Mi Canvas |
+| Frames while writing | 95% within the display's current frame time |
+| Open a 2,000-stroke page | Under 300 ms |
+| Cold start to library | Under 1 s |
+| Memory with a 100-page PDF | Under 400 MB |
+
+## 8. Risks
+
+| Risk | Response |
+|---|---|
+| Pen buttons not visible to third-party apps | Found in milestone 0; toolbar covers everything |
+| Latency worse than Xiaomi's own apps | Test in milestone 1, before building features; try motion prediction and refresh-rate requests |
+| Ink may not draw correctly to a PDF canvas, since its renderer can use GPU meshes | Test early in milestone 5; fall back to stroke outlines as paths, then to a 300 dpi image |
+| HyperOS stops background work | Save in the foreground; treat recognition as resumable |
+| Recognition is poor for some handwriting | Search titles too; never replace ink with recognised text |
+| Emulator hides pen problems | An emulator cannot validate pen feel. Every milestone needs a check on the real tablet |
+
+## Sources
+
+1. [Xiaomi Pad 7 specs](https://www.mi.com/in/product/xiaomi-pad-7/specs/)
+2. [Xiaomi Pad 7 product page](https://www.mi.com/om/product/xiaomi-pad-7/) lists 8192 levels in its accessories section; I read that as the pen's figure
+3. [Focus Pen FAQ](https://www.mi.com/global/support/faq/details/KA-630877/)
+4. [Focus Pen product page](https://www.mi.com/global/product/xiaomi-focus-pen/)
+5. [Focus Pen Pro product page](https://www.mi.com/global/product/xiaomi-focus-pen-pro/)
+6. [ML Kit Digital Ink Recognition](https://developers.google.com/ml-kit/vision/digital-ink-recognition/android)
+7. [Android: advanced stylus features](https://developer.android.com/develop/ui/compose/touch-input/stylus-input/advanced-stylus-features)
+
+These were read through search results rather than page by page. Items 1–5 are Xiaomi's own claims.
