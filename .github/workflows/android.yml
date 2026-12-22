@@ -84,17 +84,6 @@ jobs:
                   if any(tag in line for tag in (" E AndroidRuntime", " F DEBUG", " F libc", " A DEBUG", " A libc")):
                       print("CRASH", line.rstrip()[:240])
           PY
-      - name: TEMP screenshots in log
-        if: always()
-        run: |
-          pip install -q --break-system-packages pillow
-          python3 - <<'PY'
-          import glob, io, base64
-          from PIL import Image
-          for p in sorted(glob.glob("app/build/outputs/managed_device_android_test_additional_output/**/*.png", recursive=True)):
-              im = Image.open(p).convert("RGB"); im.thumbnail((800, 800)); b = io.BytesIO(); im.save(b, "JPEG", quality=60)
-              print("SHOT", p.split("/")[-1], base64.b64encode(b.getvalue()).decode())
-          PY
       - name: Upload screenshots and reports
         if: always()
         uses: actions/upload-artifact@v7
