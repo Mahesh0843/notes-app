@@ -13,8 +13,9 @@ android {
         applicationId = "com.padnotes.app"
         minSdk = 33
         targetSdk = 37
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 2
+        versionName = "0.2.0"
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
     buildFeatures {
@@ -33,7 +34,15 @@ android {
         disable += listOf("GradleDependency", "AndroidGradlePluginVersion", "NewerVersionAvailable", "OldTargetApi")
     }
 
-    testOptions.unitTests.isIncludeAndroidResources = true
+    testOptions {
+        unitTests.isIncludeAndroidResources = true
+        // The live pen layer needs a real Android surface: ./gradlew tabletDebugAndroidTest
+        managedDevices.localDevices.create("tablet") {
+            device = "Pixel Tablet"
+            apiLevel = 35
+            systemImageSource = "google"
+        }
+    }
 }
 
 dependencies {
@@ -41,10 +50,39 @@ dependencies {
     implementation(libs.compose.material3)
     implementation(libs.activity.compose)
     implementation(libs.lifecycle.runtime.compose)
+    implementation(libs.ink.authoring)
+    implementation(libs.ink.brush)
+    implementation(libs.ink.geometry)
+    implementation(libs.ink.rendering)
+    implementation(libs.ink.strokes)
+    implementation(libs.input.motionprediction)
 
     testImplementation(platform(libs.compose.bom))
     testImplementation(libs.compose.ui.test.junit4)
     testImplementation(libs.junit)
     testImplementation(libs.robolectric)
     debugImplementation(libs.compose.ui.test.manifest)
+
+    androidTestImplementation(platform(libs.compose.bom))
+    androidTestImplementation(libs.compose.ui.test.junit4)
+    androidTestImplementation(libs.androidx.test.runner)
+    androidTestImplementation(libs.androidx.test.junit)
+}
+
+// Unit tests create and draw real strokes with the desktop build of the ink library's native code.
+val inkHost = configurations.create("inkHost") { isTransitive = false }
+dependencies { inkHost(variantOf(libs.ink.nativeloader.jvm) { artifactType("jar") }) }
+
+val extractInkHost = tasks.register<Sync>("extractInkHost") {
+    from({ inkHost.map { zipTree(it) } }) {
+        include("linux-x86_64/libink.so")
+        eachFile { path = name }
+        includeEmptyDirs = false
+    }
+    into(layout.buildDirectory.dir("ink-host"))
+}
+
+tasks.withType<Test>().configureEach {
+    dependsOn(extractInkHost)
+    systemProperty("java.library.path", layout.buildDirectory.dir("ink-host").get().asFile.path)
 }

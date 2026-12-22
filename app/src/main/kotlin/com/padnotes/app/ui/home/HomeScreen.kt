@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -21,7 +22,7 @@ import com.padnotes.app.BuildConfig
 import com.padnotes.app.R
 
 @Composable
-fun HomeScreen(onOpenDiagnostics: () -> Unit) {
+fun HomeScreen(onOpenPage: () -> Unit, onOpenDiagnostics: () -> Unit) {
     Column(
         Modifier.fillMaxSize().safeDrawingPadding().padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
@@ -37,6 +38,7 @@ fun HomeScreen(onOpenDiagnostics: () -> Unit) {
             Modifier.widthIn(max = 420.dp),
             textAlign = TextAlign.Center,
         )
-        Button(onClick = onOpenDiagnostics) { Text(stringResource(R.string.open_diagnostics)) }
+        Button(onClick = onOpenPage) { Text(stringResource(R.string.open_page)) }
+        TextButton(onClick = onOpenDiagnostics) { Text(stringResource(R.string.open_diagnostics)) }
     }
 }

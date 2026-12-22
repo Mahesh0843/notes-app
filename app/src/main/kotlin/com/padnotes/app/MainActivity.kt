@@ -20,41 +20,50 @@ import androidx.compose.ui.Modifier
 import com.padnotes.app.diagnostics.toReading
 import com.padnotes.app.ui.diagnostics.DiagnosticsScreen
 import com.padnotes.app.ui.diagnostics.DiagnosticsViewModel
+import com.padnotes.app.ui.editor.EditorScreen
+import com.padnotes.app.ui.editor.EditorViewModel
 import com.padnotes.app.ui.home.HomeScreen
 import com.padnotes.app.ui.theme.PadNotesTheme
 
 class MainActivity : ComponentActivity() {
+    private val editor: EditorViewModel by viewModels()
     private val diagnostics: DiagnosticsViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        setContent { PadNotesTheme { PadNotesApp(diagnostics) } }
+        setContent { PadNotesTheme { PadNotesApp(editor, diagnostics) } }
     }
 
     // Observed here, before any view can consume them, so that no pen button goes unnoticed.
     // Events always continue to the normal handling.
     @SuppressLint("RestrictedApi") // Activity.dispatchKeyEvent is public; only AndroidX's override is marked.
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
-        diagnostics.onKey(event.toReading())
+        if (diagnostics.recording) diagnostics.onKey(event.toReading())
         return super.dispatchKeyEvent(event)
     }
 
     /** Hover, button and other non-touch motion. Touch is observed by the test area itself. */
     override fun dispatchGenericMotionEvent(event: MotionEvent): Boolean {
-        diagnostics.onMotion(event.toReading())
+        if (diagnostics.recording) diagnostics.onMotion(event.toReading())
         return super.dispatchGenericMotionEvent(event)
     }
 }
 
+private enum class Screen { HOME, EDITOR, DIAGNOSTICS }
+
 @Composable
-private fun PadNotesApp(diagnostics: DiagnosticsViewModel) {
-    var showDiagnostics by rememberSaveable { mutableStateOf(false) }
+private fun PadNotesApp(editor: EditorViewModel, diagnostics: DiagnosticsViewModel) {
+    var screen by rememberSaveable { mutableStateOf(Screen.HOME) }
+    val goHome = { screen = Screen.HOME }
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-        if (showDiagnostics) {
-            DiagnosticsScreen(diagnostics, onBack = { showDiagnostics = false })
-        } else {
-            HomeScreen(onOpenDiagnostics = { showDiagnostics = true })
+        when (screen) {
+            Screen.HOME -> HomeScreen(
+                onOpenPage = { screen = Screen.EDITOR },
+                onOpenDiagnostics = { screen = Screen.DIAGNOSTICS },
+            )
+            Screen.EDITOR -> EditorScreen(editor, onBack = goHome)
+            Screen.DIAGNOSTICS -> DiagnosticsScreen(diagnostics, onBack = goHome)
         }
     }
 }
