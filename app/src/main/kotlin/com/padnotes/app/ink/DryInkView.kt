@@ -34,6 +34,15 @@ class DryInkView(context: Context, private val document: PageDocument) : View(co
         strokeWidth = density
     }
 
+    private val eraserPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = ERASER_RING
+        style = Paint.Style.STROKE
+        strokeWidth = 1.5f * density
+    }
+    private var eraserX = Float.NaN
+    private var eraserY = Float.NaN
+    private var eraserRadius = 0f
+
     private var viewport = Viewport(1f, 0f, 0f)
     private var limits: ViewportLimits? = null
     private var moving = false
@@ -54,6 +63,19 @@ class DryInkView(context: Context, private val document: PageDocument) : View(co
         this.viewport = viewport
         this.limits = limits
         this.moving = moving
+        invalidate()
+    }
+
+    /** Shows what the eraser covers, in view pixels. */
+    fun showEraser(x: Float, y: Float, radius: Float) {
+        eraserX = x
+        eraserY = y
+        eraserRadius = radius
+        invalidate()
+    }
+
+    fun hideEraser() {
+        eraserX = Float.NaN
         invalidate()
     }
 
@@ -85,6 +107,7 @@ class DryInkView(context: Context, private val document: PageDocument) : View(co
             }
         }
         canvas.drawRect(v.offsetX, v.offsetY, right, bottom, edgePaint)
+        if (!eraserX.isNaN()) canvas.drawCircle(eraserX, eraserY, eraserRadius, eraserPaint)
     }
 
     private fun redrawSettled(v: Viewport, limits: ViewportLimits) {
@@ -139,6 +162,7 @@ class DryInkView(context: Context, private val document: PageDocument) : View(co
     private companion object {
         const val PAPER = 0xFFFFFFFF.toInt()
         const val PAPER_EDGE = 0x33000000
+        const val ERASER_RING = 0x99000000.toInt()
         const val SETTLE_AT = 32
         const val SETTLE_AFTER_MS = 1_000L
     }

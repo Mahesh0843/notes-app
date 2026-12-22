@@ -47,5 +47,10 @@ class ToolBarTest {
         selected("Thick")
         tap("Highlighter")
         selected("Pink")
+        tap("Eraser")
+        selected("Eraser")
+        compose.onNodeWithContentDescription("Thick").assertDoesNotExist()
+        tap("Pen")
+        selected("Blue")
     }
 }

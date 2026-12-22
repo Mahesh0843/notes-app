@@ -55,11 +55,15 @@ fun ToolBar(state: ToolState, onChange: (ToolState.() -> ToolState) -> Unit, mod
                 ToolChoice(R.drawable.ic_highlighter, R.string.tool_highlighter, state.tool == Tool.HIGHLIGHTER) {
                     onChange { copy(tool = Tool.HIGHLIGHTER) }
                 }
+                ToolChoice(R.drawable.ic_eraser, R.string.tool_eraser, state.tool == Tool.ERASER) {
+                    onChange { copy(tool = Tool.ERASER) }
+                }
             }
+            val style = state.style ?: return@Column
             Divider()
             Column(Modifier.selectableGroup()) {
-                ToolState.colorsOf(state.tool).forEach { color ->
-                    Choice(stringResource(color.name.label()), state.style.color == color.argb, { onChange { withStyle { copy(color = color.argb) } } }) {
+                state.colors.forEach { color ->
+                    Choice(stringResource(color.name.label()), style.color == color.argb, { onChange { withStyle { copy(color = color.argb) } } }) {
                         // Shown opaque, so that highlighter colours can be told apart in both themes.
                         Box(Modifier.size(24.dp).clip(CircleShape).background(Color(color.argb).copy(alpha = 1f)))
                     }
@@ -67,8 +71,8 @@ fun ToolBar(state: ToolState, onChange: (ToolState.() -> ToolState) -> Unit, mod
             }
             Divider()
             Column(Modifier.selectableGroup()) {
-                ToolState.sizesOf(state.tool).forEachIndexed { i, size ->
-                    Choice(stringResource(WIDTH_LABELS[i]), state.style.size == size, { onChange { withStyle { copy(size = size) } } }) {
+                state.sizes.forEachIndexed { i, size ->
+                    Choice(stringResource(WIDTH_LABELS[i]), style.size == size, { onChange { withStyle { copy(size = size) } } }) {
                         Box(Modifier.size(24.dp, (2 + 3 * i).dp).background(MaterialTheme.colorScheme.onSurface, CircleShape))
                     }
                 }

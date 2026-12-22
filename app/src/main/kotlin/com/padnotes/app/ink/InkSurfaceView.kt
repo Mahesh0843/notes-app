@@ -15,6 +15,7 @@ import androidx.ink.strokes.Stroke
 import androidx.input.motionprediction.MotionEventPredictor
 import com.padnotes.app.editor.PanZoom
 import com.padnotes.app.editor.Pointer
+import com.padnotes.app.editor.Tool
 import com.padnotes.app.editor.ToolState
 import com.padnotes.app.editor.TouchRouter
 import com.padnotes.app.editor.Viewport
@@ -33,13 +34,14 @@ class PagePosition {
 @SuppressLint("ViewConstructor")
 class InkSurfaceView(
     context: Context,
-    private val document: PageDocument,
+    private val editor: PageEditor,
     private val position: PagePosition,
     private val insetPx: Float,
     private val onZoomChanged: (percent: Int) -> Unit,
 ) : FrameLayout(context), TouchRouter.Actions, InProgressStrokesFinishedListener {
 
     var tools = ToolState()
+    private val document = editor.document
 
     private val dry = DryInkView(context, document)
     private val wet = InProgressStrokesView(context)
@@ -50,6 +52,14 @@ class InkSurfaceView(
     private val predictor by lazy(LazyThreadSafetyMode.NONE) { MotionEventPredictor.newInstance(this) }
 
     private var strokeId: InProgressStrokeId? = null
+
+    /** The tool of each stroke that the wet layer has not handed over yet. */
+    private val strokeTools = HashMap<InProgressStrokeId, Tool>()
+
+    private var erasing = false
+    private var erasedToX = 0f
+    private var erasedToY = 0f
+    private val eraserRadius = ERASER_RADIUS_DP * resources.displayMetrics.density
     private var beforeMoving: Viewport? = null
     private var toolbar: RectF? = null
 
@@ -71,6 +81,8 @@ class InkSurfaceView(
     }
 
     override fun onDetachedFromWindow() {
+        if (erasing) editor.finishErasing()
+        erasing = false
         document.onChange = null
         super.onDetachedFromWindow()
     }
@@ -132,7 +144,7 @@ class InkSurfaceView(
     override fun onInterceptHoverEvent(event: MotionEvent) = true
 
     override fun onHoverEvent(event: MotionEvent): Boolean {
-        val pen = event.getToolType(0) == MotionEvent.TOOL_TYPE_STYLUS
+        val pen = pointerType(event.getToolType(0)) == Pointer.PEN
         if (pen) router.penHover(event.eventTime)
         return pen
     }
@@ -155,9 +167,9 @@ class InkSurfaceView(
     }
 
     private fun pointerType(toolType: Int) = when (toolType) {
-        MotionEvent.TOOL_TYPE_STYLUS -> Pointer.PEN
+        MotionEvent.TOOL_TYPE_STYLUS, MotionEvent.TOOL_TYPE_ERASER -> Pointer.PEN
         MotionEvent.TOOL_TYPE_FINGER, MotionEvent.TOOL_TYPE_MOUSE -> Pointer.FINGER
-        else -> Pointer.OTHER // The eraser end gets its function in milestone 2.
+        else -> Pointer.OTHER
     }
 
     // TouchRouter.Actions: drawing
@@ -167,6 +179,14 @@ class InkSurfaceView(
         val v = position.viewport ?: return
         dry.onPenDown()
         val index = event.findPointerIndex(pointerId)
+        if (tools.tool == Tool.ERASER || event.getToolType(index) == MotionEvent.TOOL_TYPE_ERASER) {
+            erasing = true
+            erasedToX = event.getX(index)
+            erasedToY = event.getY(index)
+            eraseTo(erasedToX, erasedToY)
+            return
+        }
+        val style = tools.style ?: return
         val x = v.toPageX(event.getX(index))
         val y = v.toPageY(event.getY(index))
         if (x !in 0f..document.size.width || y !in 0f..document.size.height) return
@@ -176,13 +196,20 @@ class InkSurfaceView(
             postScale(1 / v.scale, 1 / v.scale)
         }
         predictor.record(event)
-        strokeId = wet.startStroke(event, pointerId, tools.toBrush(), viewToPage)
+        val brush = brushFor(tools.tool, style.color, style.size)
+        strokeId = wet.startStroke(event, pointerId, brush, viewToPage).also { strokeTools[it] = tools.tool }
     }
 
     override fun extendStroke(pointerId: Int) {
         val event = event ?: return
+        val index = event.findPointerIndex(pointerId)
+        if (index < 0) return
+        if (erasing) {
+            for (h in 0 until event.historySize) eraseTo(event.getHistoricalX(index, h), event.getHistoricalY(index, h))
+            eraseTo(event.getX(index), event.getY(index))
+            return
+        }
         val id = strokeId ?: return
-        if (event.findPointerIndex(pointerId) < 0) return
         predictor.record(event)
         // The prediction is only displayed. The library replaces it with the real points that follow.
         val prediction = predictor.predict()
@@ -195,18 +222,47 @@ class InkSurfaceView(
 
     override fun finishStroke(pointerId: Int) {
         val event = event ?: return
+        if (erasing) {
+            val index = event.findPointerIndex(pointerId)
+            eraseTo(event.getX(index), event.getY(index))
+            editor.finishErasing()
+            stopErasing()
+        }
         strokeId?.let { wet.finishStroke(event, pointerId, it) }
         strokeId = null
     }
 
     override fun cancelStroke(pointerId: Int) {
-        strokeId?.let { wet.cancelStroke(it, event) }
+        if (erasing) {
+            editor.cancelErasing()
+            stopErasing()
+        }
+        strokeId?.let {
+            wet.cancelStroke(it, event)
+            strokeTools.remove(it)
+        }
         strokeId = null
+    }
+
+    private fun eraseTo(x: Float, y: Float) {
+        val v = position.viewport ?: return
+        editor.erase(
+            v.toPageX(erasedToX), v.toPageY(erasedToY), v.toPageX(x), v.toPageY(y),
+            radius = eraserRadius / v.scale,
+        )
+        erasedToX = x
+        erasedToY = y
+        dry.showEraser(x, y, eraserRadius)
+    }
+
+    private fun stopErasing() {
+        erasing = false
+        dry.hideEraser()
     }
 
     /** Both layers must change in the same frame, or the stroke would flicker. */
     override fun onStrokesFinished(strokes: Map<InProgressStrokeId, Stroke>) {
-        document.append(strokes.values)
+        editor.add(strokes.map { (id, stroke) -> (strokeTools.remove(id) ?: Tool.PEN) to stroke })
         wet.removeFinishedStrokes(strokes.keys)
     }
 
@@ -222,19 +278,27 @@ class InkSurfaceView(
         if (count > 0) panZoom.rebase(xs, ys, count)
     }
 
-    override fun move() {
-        val v = position.viewport ?: return
-        val limits = position.limits ?: return
+    override fun move(): Boolean {
+        val v = position.viewport ?: return false
+        val limits = position.limits ?: return false
         val count = readFingers()
-        if (count == 0) return
+        if (count == 0) return false
         val next = panZoom.move(v, limits, xs, ys, count)
         if (next != v) moveTo(next, moving = true)
+        return panZoom.passedSlop
     }
 
     override fun stopMoving(undo: Boolean) {
         val target = (if (undo) beforeMoving else null) ?: position.viewport ?: return
         beforeMoving = null
         moveTo(target, moving = false)
+    }
+
+    override fun tap(fingers: Int) {
+        when (fingers) {
+            2 -> editor.undo()
+            3 -> editor.redo()
+        }
     }
 
     private fun readFingers(): Int {
@@ -251,5 +315,6 @@ class InkSurfaceView(
 
     companion object {
         const val TOOLBAR_CORNER_DP = 20
+        private const val ERASER_RADIUS_DP = 7
     }
 }

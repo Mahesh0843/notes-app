@@ -120,16 +120,19 @@ the gesture can be turned off.
 |---|---|---|
 | Platform | Native Kotlin | Web and cross-platform layers add latency and hide pen data |
 | UI | Jetpack Compose, Material 3 | Current standard; handles resizable windows |
-| Ink | `androidx.ink` 1.0.0 (stable) | Google's library: low-latency wet ink, brushes, geometry, serialisation |
+| Ink | `androidx.ink` 1.1.0-alpha14; move to 1.1.0 when stable | Google's library: low-latency wet ink, brushes, geometry, serialisation |
 | Storage | Room (SQLite) | Transactions protect ink; full-text search is included |
 | Async / DI | Coroutines and Flow / Hilt | Conventional, testable |
 | PDF | Platform `PdfRenderer` and `PdfDocument` | No extra dependency |
 | Handwriting to text | ML Kit Digital Ink Recognition | On-device; ~20 MB model per language, downloaded once [6] |
 | SDK | `minSdk 33` | Android 13+ flags cancelled (palm) touches with `FLAG_CANCELED` [7] |
 
-Stable versions on Google's Maven repository, checked 22 December 2026: `androidx.ink` 1.0.0 (including
-`ink-storage` for saving strokes), `input-motionprediction` 1.0.1, Room 2.8.5, Compose BOM 2026.12.00,
-`digital-ink-recognition` 19.0.0, Android Gradle Plugin 9.5.3. Avoid the ink 1.1.0 alphas for now.
+Stable versions on Google's Maven repository, checked 22 December 2026: `input-motionprediction` 1.0.1, Room 2.8.5, Compose BOM 2026.12.00,
+`digital-ink-recognition` 19.0.0, Android Gradle Plugin 9.5.3. Two exceptions:
+
+- **Ink is an alpha.** Stable 1.0.0 crashed in five of five emulator runs. When the page closes just after
+  writing, it destroys its renderer while its own thread is still drawing. The 1.1.0 alphas wait for that.
+- **Kotlin stays at 2.4.21** until Hilt can read code compiled by Kotlin 2.5.
 
 Google's ink library is preferred over a hand-written OpenGL renderer because it already solves the
 hardest part of this project. It also avoids Xiaomi-only APIs, so the app will run on other tablets.
@@ -225,6 +228,15 @@ depend on it, but button mapping and the pressure setting in milestone 4 do.
 
 **Found in milestone 1:** the ink library's standard pen (1.0.0) widens only above 80% pressure. A pen that
 follows the whole range needs a custom brush, which is still an experimental part of that library.
+
+**Found in milestone 2:**
+
+- The ink library stores positions rounded to 1/8192 of the stroke's size: at most 0.1 page units on a line
+  across the whole page, far less in handwriting.
+- Its rotated-rectangle hit test misses strokes when the rectangle points exactly down, so the eraser uses
+  triangles instead.
+- If the database file itself is damaged, Android's default is to delete it. This must be changed to
+  setting the file aside before backups arrive in milestone 7, better already in milestone 3.
 
 ## 7. Performance targets
 

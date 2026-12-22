@@ -20,13 +20,19 @@ class TouchRouter(private val actions: Actions, private val palmGuardMs: Long = 
 
         /** The set of [fingers] changed while moving. */
         fun fingersChanged()
-        fun move()
+        /** Returns whether the fingers have travelled far enough to count as moving. */
+        fun move(): Boolean
         fun stopMoving(undo: Boolean)
+
+        /** A short touch with [fingers] fingers, at least two, that did not move the page. */
+        fun tap(fingers: Int)
     }
 
     private var pen: Int? = null
     private var lastPenMs = NEVER
     private var movingSinceMs = 0L
+    private var moved = false
+    private var mostFingers = 0
     private val activeFingers = ArrayList<Int>()
 
     /** Pointer ids of the fingers that are moving the page. */
@@ -46,8 +52,11 @@ class TouchRouter(private val actions: Actions, private val palmGuardMs: Long = 
                 activeFingers += pointerId
                 if (activeFingers.size == 1) {
                     movingSinceMs = timeMs
+                    moved = false
+                    mostFingers = 0
                     actions.startMoving()
                 }
+                mostFingers = maxOf(mostFingers, activeFingers.size)
                 actions.fingersChanged()
             }
             Pointer.OTHER -> Unit
@@ -60,7 +69,7 @@ class TouchRouter(private val actions: Actions, private val palmGuardMs: Long = 
             lastPenMs = timeMs
             actions.extendStroke(drawing)
         } else if (activeFingers.isNotEmpty()) {
-            actions.move()
+            if (actions.move()) moved = true
         }
     }
 
@@ -100,10 +109,12 @@ class TouchRouter(private val actions: Actions, private val palmGuardMs: Long = 
         activeFingers.clear()
         // After a longer time it was a deliberate move that the pen or the system interrupted.
         actions.stopMoving(undo = palm && timeMs - movingSinceMs < UNDO_WITHIN_MS)
+        if (!palm && !moved && mostFingers >= 2 && timeMs - movingSinceMs <= TAP_WITHIN_MS) actions.tap(mostFingers)
     }
 
     private companion object {
         const val UNDO_WITHIN_MS = 1_000L
+        const val TAP_WITHIN_MS = 250L
         const val NEVER = Long.MIN_VALUE
     }
 }

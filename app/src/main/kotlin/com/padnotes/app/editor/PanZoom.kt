@@ -10,7 +10,8 @@ class PanZoom(private val slop: Float) {
     private var centerX = 0f
     private var centerY = 0f
     private var spread = 0f
-    private var passedSlop = false
+    var passedSlop = false
+        private set
 
     fun start() {
         passedSlop = false

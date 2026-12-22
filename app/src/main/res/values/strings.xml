@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">PadNotes</string>
-    <string name="home_status">Version %1$s. This build is for testing how writing feels. Pages are not saved yet.</string>
+    <string name="home_status">Version %1$s. One page for now. What you write is saved automatically.</string>
     <string name="open_diagnostics">Open pen diagnostics</string>
     <string name="diagnostics_title">Pen diagnostics</string>
     <string name="back">Back</string>
@@ -16,15 +16,14 @@
     <string name="section_devices">Input devices</string>
     <string name="section_log">Event log (newest first)</string>
     <string name="log_empty">Nothing yet. Touch the test area or press a pen button.</string>
-    <string name="open_page">Open test page</string>
-    <string name="test_page">Test page</string>
-    <string name="not_saved">Not saved: closing the app erases this page</string>
+    <string name="open_page">Open page</string>
+    <string name="test_page">Page</string>
     <string name="page_description">Page. Write with the pen, move and zoom with your fingers.</string>
     <string name="zoom_percent">%1$d%%</string>
     <string name="zoom_description">Zoom %1$d%%. Tap to fit the page.</string>
     <string name="clear_page">Clear page</string>
     <string name="clear_page_title">Clear this page?</string>
-    <string name="clear_page_text">All ink on it will be removed. This cannot be undone.</string>
+    <string name="clear_page_text">All ink on it will be removed. You can undo this until the app is closed.</string>
     <string name="clear_page_confirm">Clear page now</string>
     <string name="cancel">Cancel</string>
     <string name="tool_pen">Pen</string>
@@ -38,4 +37,16 @@
     <string name="width_thin">Thin</string>
     <string name="width_medium">Medium</string>
     <string name="width_thick">Thick</string>
+    <string name="tool_eraser">Eraser</string>
+    <string name="undo">Undo</string>
+    <string name="redo">Redo</string>
+    <string name="could_not_open">The page could not be opened. Close and reopen the app to try again.</string>
+    <string name="opening">Opening…</string>
+    <string name="saving">Saving…</string>
+    <string name="saved">Saved</string>
+    <string name="save_failed">Not saved. Free up storage and keep the app open; it keeps trying.</string>
+    <plurals name="unreadable">
+        <item quantity="one">%d stroke could not be read. It is still stored.</item>
+        <item quantity="other">%d strokes could not be read. They are still stored.</item>
+    </plurals>
 </resources>

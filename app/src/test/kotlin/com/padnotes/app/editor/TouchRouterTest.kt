@@ -6,6 +6,7 @@ import org.junit.Test
 
 class TouchRouterTest {
     private val calls = mutableListOf<String>()
+    private var fingersTravel = true
     private val router = TouchRouter(
         object : TouchRouter.Actions {
             override fun startStroke(pointerId: Int) { calls += "start$pointerId" }
@@ -14,7 +15,8 @@ class TouchRouterTest {
             override fun cancelStroke(pointerId: Int) { calls += "cancel$pointerId" }
             override fun startMoving() { calls += "startMoving" }
             override fun fingersChanged() { calls += "fingers" }
-            override fun move() { calls += "move" }
+            override fun move(): Boolean { calls += "move"; return fingersTravel }
+            override fun tap(fingers: Int) { calls += "tap$fingers" }
             override fun stopMoving(undo: Boolean) { calls += if (undo) "undoMove" else "stopMoving" }
         },
     )
@@ -104,15 +106,46 @@ class TouchRouterTest {
     fun `lifting one of two fingers continues with the other`() {
         router.down(1, Pointer.FINGER, 0)
         router.down(2, Pointer.FINGER, 5)
+        router.move(20)
         router.up(1, canceled = false, 50)
         assertEquals(listOf(2), router.fingers)
         router.up(2, canceled = false, 60)
-        expect("startMoving", "fingers", "fingers", "fingers", "stopMoving")
+        expect("startMoving", "fingers", "fingers", "move", "fingers", "stopMoving")
     }
 
     @Test
     fun `first touch after boot is not mistaken for a palm`() {
         router.down(1, Pointer.FINGER, 10)
         expect("startMoving", "fingers")
+    }
+
+    private fun touch(fingers: Int, liftedAt: Long, canceled: Boolean = false) {
+        calls.clear()
+        for (id in 1..fingers) router.down(id, Pointer.FINGER, 0)
+        router.move(20)
+        for (id in 1..fingers) router.up(id, canceled, liftedAt)
+    }
+
+    @Test
+    fun `short touches with two or three fingers are taps`() {
+        fingersTravel = false
+        touch(fingers = 2, liftedAt = 150)
+        assertEquals("tap2", calls.last())
+        touch(fingers = 3, liftedAt = 150)
+        assertEquals("tap3", calls.last())
+    }
+
+    @Test
+    fun `one finger, a long touch, a pinch and a palm are not taps`() {
+        fingersTravel = false
+        touch(fingers = 1, liftedAt = 150)
+        assertEquals("stopMoving", calls.last())
+        touch(fingers = 2, liftedAt = 600)
+        assertEquals("stopMoving", calls.last())
+        touch(fingers = 2, liftedAt = 150, canceled = true)
+        assertEquals("undoMove", calls.last())
+        fingersTravel = true
+        touch(fingers = 2, liftedAt = 150)
+        assertEquals("stopMoving", calls.last())
     }
 }

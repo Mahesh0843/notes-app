@@ -24,7 +24,9 @@ import com.padnotes.app.ui.editor.EditorScreen
 import com.padnotes.app.ui.editor.EditorViewModel
 import com.padnotes.app.ui.home.HomeScreen
 import com.padnotes.app.ui.theme.PadNotesTheme
+import dagger.hilt.android.AndroidEntryPoint
 
+@AndroidEntryPoint
 class MainActivity : ComponentActivity() {
     private val editor: EditorViewModel by viewModels()
     private val diagnostics: DiagnosticsViewModel by viewModels()
@@ -33,6 +35,11 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent { PadNotesTheme { PadNotesApp(editor, diagnostics) } }
+    }
+
+    override fun onStop() {
+        super.onStop()
+        editor.flush()
     }
 
     // Observed here, before any view can consume them, so that no pen button goes unnoticed.

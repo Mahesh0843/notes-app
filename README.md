@@ -3,8 +3,8 @@
 A handwriting notes app for the Xiaomi Pad 7 and Xiaomi Focus Pen.
 Design and milestones: [docs/PLAN.md](docs/PLAN.md). Build prompts: [docs/PROMPT.md](docs/PROMPT.md).
 
-**Status: milestone 1.** One test page with pen, highlighter, palm rejection and zoom, plus the pen
-diagnostics screen. **Pages are not saved yet:** closing the app erases them.
+**Status: milestone 2.** One page with pen, highlighter, eraser, undo and redo, palm rejection and zoom.
+Every stroke is saved when the pen lifts. The pen diagnostics screen is included.
 
 ## Get the APK
 
@@ -36,12 +36,28 @@ app to install unknown apps when asked.
    adb install -r app/build/outputs/apk/debug/app-debug.apk
    ```
 
-Each GitHub build is signed with a new temporary key. If Android says the app conflicts with an existing
-package, uninstall PadNotes first. Pages are not saved yet, so nothing is lost.
+### Updating without losing notes
+
+Android only updates an app when the new APK is signed with the same key. Otherwise you must uninstall
+first, and **uninstalling erases your notes**. GitHub builds use a permanent key if the repository has an
+Actions secret named `DEBUG_KEYSTORE_BASE64`. Without it, every build gets a new key and the run shows a
+warning. The secret is an Android debug keystore, encoded as base64. Never commit it: this repository is
+public, and anyone with the key could sign an app that replaces yours.
+
+## Saving checklist (milestone 2)
+
+1. Write a line and force-stop PadNotes straight after lifting the pen (*Settings > Apps > PadNotes >
+   Force stop*, or swipe it away from recent apps). Reopen it: the line must be there.
+2. Write a page, restart the tablet, and open the page again.
+3. Choose the eraser and swipe across some words. Whole strokes disappear. If your pen has an eraser end,
+   try that too.
+4. Tap **Undo** and **Redo**, then try a two-finger tap (undo) and a three-finger tap (redo). Tell me if
+   resting your hand ever triggers one.
+5. Clear the page, then undo it.
 
 ## Writing checklist (milestone 1)
 
-Open PadNotes and tap **Open test page**.
+Open PadNotes and tap **Open page**.
 
 1. Write half a page normally with your palm resting on the glass. Look for stray marks, gaps in lines,
    and the page shifting under your hand.

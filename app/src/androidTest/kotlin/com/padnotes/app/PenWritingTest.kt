@@ -1,5 +1,7 @@
 package com.padnotes.app
 
+import android.database.DatabaseUtils
+import android.database.sqlite.SQLiteDatabase
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.os.SystemClock
@@ -12,6 +14,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.lifecycle.ViewModelProvider
+import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.padnotes.app.ink.InkSurfaceView
@@ -22,6 +25,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.ExternalResource
 import org.junit.runner.RunWith
 
 /**
@@ -30,11 +34,22 @@ import org.junit.runner.RunWith
  */
 @RunWith(AndroidJUnit4::class)
 class PenWritingTest {
-    @get:Rule
+    /** Every test starts with an empty page. Runs before the app is opened. */
+    @get:Rule(order = 0)
+    val emptyPage = object : ExternalResource() {
+        override fun before() {
+            if (databaseFile.exists()) {
+                database { execSQL("DELETE FROM stroke"); execSQL("DELETE FROM page") }
+            }
+        }
+    }
+
+    @get:Rule(order = 1)
     val compose = createAndroidComposeRule<MainActivity>()
 
     private lateinit var surface: InkSurfaceView
     private val editor get() = ViewModelProvider(compose.activity)[EditorViewModel::class.java]
+    private val strokes get() = editor.editor.document.strokes
     private val viewport get() = editor.position.viewport!!
     private var downTime = 0L
 
@@ -45,11 +60,25 @@ class PenWritingTest {
 
     @Before
     fun openPage() {
-        compose.onNodeWithText("Open test page").performClick()
-        compose.waitForIdle()
+        compose.onNodeWithText("Open page").performClick()
+        compose.waitUntil(10_000) { find(compose.activity.window.decorView) != null }
         surface = find(compose.activity.window.decorView)!!
         SystemClock.sleep(500)
     }
+
+    private val databaseFile
+        get() = InstrumentationRegistry.getInstrumentation().targetContext.getDatabasePath("padnotes.db")
+
+    /** A connection of its own, which sees only what has really been stored. */
+    private fun <T> database(block: SQLiteDatabase.() -> T): T = SQLiteDatabase.openDatabase(
+        databaseFile.path,
+        null,
+        SQLiteDatabase.OPEN_READWRITE or SQLiteDatabase.ENABLE_WRITE_AHEAD_LOGGING,
+    ).use { it.block() }
+
+    private fun storedStrokes() = database { DatabaseUtils.queryNumEntries(this, "stroke").toInt() }
+
+    private fun waitForStored(count: Int) = compose.waitUntil(5_000) { storedStrokes() == count }
 
     private fun find(view: View): InkSurfaceView? = when (view) {
         is InkSurfaceView -> view
@@ -82,7 +111,7 @@ class PenWritingTest {
         if (lift) send(MotionEvent.ACTION_UP, pen(x1, y))
     }
 
-    private fun waitForStrokes(count: Int) = compose.waitUntil(5_000) { editor.document.strokes.size == count }
+    private fun waitForStrokes(count: Int) = compose.waitUntil(5_000) { strokes.size == count }
 
     private fun screenshot(name: String): Bitmap {
         compose.waitForIdle() // Compose only updates the toolbar and dialogs when the test lets it.
@@ -112,7 +141,7 @@ class PenWritingTest {
         send(MotionEvent.ACTION_UP, pen(midX + 300, midY))
         waitForStrokes(1)
         assertTrue("dry ink is missing", screenshot("2-dry").darkest(midX, midY) < 0.3f)
-        val bounds = editor.document.strokes.single().bounds!!
+        val bounds = strokes.single().bounds!!
         assertEquals(viewport.toPageX(midX - 300), bounds.left, 6f)
         assertEquals(viewport.toPageX(midX + 300), bounds.right, 6f)
         assertEquals(viewport.toPageY(midY), (bounds.top + bounds.bottom) / 2, 6f)
@@ -134,7 +163,7 @@ class PenWritingTest {
         drawLine(midX - 300, midX + 300, midY, lift = false)
         send(MotionEvent.ACTION_CANCEL, pen(midX + 300, midY))
         assertTrue(screenshot("4-cancelled").darkest(midX, midY) > 0.9f)
-        assertEquals(0, editor.document.strokes.size)
+        assertEquals(0, strokes.size)
     }
 
     @Test
@@ -176,7 +205,7 @@ class PenWritingTest {
         assertTrue("scale ${viewport.scale} from $before", viewport.scale > before * 1.5f)
         compose.waitForIdle()
         compose.onNodeWithText("100%").assertDoesNotExist()
-        assertEquals("fingers must not draw", 1, editor.document.strokes.size)
+        assertEquals("fingers must not draw", 1, strokes.size)
         assertTrue(screenshot("6-zoomed").darkest(midX, viewport.toViewY(lineY)) < 0.3f)
     }
 
@@ -212,11 +241,11 @@ class PenWritingTest {
         drawLine(midX - 300, midX + 300, midY)
         waitForStrokes(1)
         compose.onNodeWithText("Back").performClick()
-        compose.onNodeWithText("Open test page").performClick()
+        compose.onNodeWithText("Open page").performClick()
         compose.activityRule.scenario.recreate()
         compose.waitForIdle()
         surface = find(compose.activity.window.decorView)!!
-        assertEquals(1, editor.document.strokes.size)
+        assertEquals(1, strokes.size)
         assertTrue(screenshot("11-recreated").darkest(midX, midY) < 0.3f)
     }
 
@@ -226,12 +255,73 @@ class PenWritingTest {
         waitForStrokes(1)
         compose.onNodeWithText("Clear page").performClick()
         compose.onNodeWithText("Cancel").performClick()
-        assertEquals(1, editor.document.strokes.size)
+        assertEquals(1, strokes.size)
         compose.onNodeWithText("Clear page").performClick()
         compose.onNodeWithText("Clear page now").performClick()
         compose.waitForIdle()
         SystemClock.sleep(500) // The dialog fades out.
-        assertEquals(0, editor.document.strokes.size)
+        assertEquals(0, strokes.size)
         assertTrue(screenshot("12-cleared").darkest(midX, midY) > 0.9f)
+    }
+
+    @Test
+    fun strokesAreStoredOnLiftAndLoadedWhenTheAppIsOpenedAgain() {
+        drawLine(midX - 300, midX + 300, midY - 100)
+        drawLine(midX - 300, midX + 300, midY + 100)
+        waitForStored(2)
+        compose.activityRule.scenario.close()
+        ActivityScenario.launch(MainActivity::class.java).use { again ->
+            compose.onNodeWithText("Open page").performClick()
+            var opened: InkSurfaceView? = null
+            compose.waitUntil(10_000) {
+                again.onActivity { opened = find(it.window.decorView) }
+                opened != null
+            }
+            surface = opened!!
+            SystemClock.sleep(500)
+            val shot = screenshot("13-opened-again")
+            assertTrue(shot.darkest(midX, midY - 100) < 0.3f)
+            assertTrue(shot.darkest(midX, midY + 100) < 0.3f)
+        }
+    }
+
+    @Test
+    fun eraserRemovesWholeStrokesAndUndoBringsThemBack() {
+        for (dy in listOf(-100f, 0f, 100f)) drawLine(midX - 300, midX + 300, midY + dy)
+        waitForStored(3)
+        compose.onNodeWithContentDescription("Eraser").performClick()
+        send(MotionEvent.ACTION_DOWN, pen(midX, midY - 150))
+        send(MotionEvent.ACTION_MOVE, pen(midX, midY + 50))
+        assertEquals("must vanish while erasing", 1, strokes.size)
+        assertTrue(screenshot("14-erasing").darkest(midX - 200, midY) > 0.9f)
+        send(MotionEvent.ACTION_UP, pen(midX, midY + 50))
+        waitForStored(1)
+        compose.onNodeWithContentDescription("Undo").performClick()
+        waitForStored(3)
+        assertTrue(screenshot("15-undone").darkest(midX - 200, midY) < 0.3f)
+        compose.onNodeWithContentDescription("Redo").performClick()
+        waitForStored(1)
+    }
+
+    /** Puts [count] fingers down and lifts them again at once. */
+    private fun tap(count: Int) {
+        val fingers = Array(count) { finger(it, midX + it * 120, midY + 200) }
+        fun action(action: Int, i: Int) = action or (i shl MotionEvent.ACTION_POINTER_INDEX_SHIFT)
+        send(MotionEvent.ACTION_DOWN, fingers[0])
+        for (i in 1 until count) send(action(MotionEvent.ACTION_POINTER_DOWN, i), *fingers.copyOf(i + 1).requireNoNulls())
+        for (i in count - 1 downTo 1) send(action(MotionEvent.ACTION_POINTER_UP, i), *fingers.copyOf(i + 1).requireNoNulls())
+        send(MotionEvent.ACTION_UP, fingers[0])
+    }
+
+    @Test
+    fun twoFingerTapUndoesAndThreeFingerTapRedoes() {
+        drawLine(midX - 300, midX + 300, midY)
+        waitForStrokes(1)
+        SystemClock.sleep(400) // Fingers are ignored just after writing.
+        tap(2)
+        waitForStrokes(0)
+        tap(3)
+        waitForStrokes(1)
+        waitForStored(1)
     }
 }
