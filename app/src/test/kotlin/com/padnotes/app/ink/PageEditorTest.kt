@@ -118,6 +118,17 @@ class PageEditorTest {
     }
 
     @Test
+    fun `undo while still erasing keeps page and storage alike`() {
+        lines(100f, 200f)
+        val all = shown
+        editor.erase(500f, 50f, 500f, 150f, 5f)
+        editor.undo()
+        editor.cancelErasing()
+        assertEquals(all, shown)
+        assertEquals(all, stored())
+    }
+
+    @Test
     fun `a tap with the eraser works`() {
         lines(100f)
         editor.erase(500f, 100f, 500f, 100f, 5f)

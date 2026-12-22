@@ -7,6 +7,7 @@ import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.Insert
+import androidx.room.OnConflictStrategy
 import androidx.room.PrimaryKey
 import androidx.room.Query
 import androidx.room.RoomDatabase
@@ -59,7 +60,8 @@ interface PageDao {
     @Query("SELECT * FROM stroke WHERE id IN (:ids) ORDER BY zOrder")
     suspend fun strokes(ids: List<String>): List<StrokeEntity>
 
-    @Insert
+    /** Replacing makes a repeated write harmless; a conflict here would block all later saving. */
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertStrokes(strokes: List<StrokeEntity>)
 
     @Query("DELETE FROM stroke WHERE id = :id")

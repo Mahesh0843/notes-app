@@ -26,7 +26,12 @@ class PageEditor(private val save: (Edit<PageStroke>) -> Unit) {
         Edit(added = strokes.map { (tool, stroke) -> PageStroke(UUID.randomUUID().toString(), nextZ++, tool, stroke) }),
     )
 
-    fun clear() = perform(Edit(removed = document.strokes.toList()))
+    // The buttons can be tapped while the pen is still erasing. What is erased so far then counts as done,
+    // as cancelling it later would bring back strokes that these actions have already dealt with.
+    fun clear() {
+        finishErasing()
+        perform(Edit(removed = document.strokes.toList()))
+    }
 
     fun erase(x0: Float, y0: Float, x1: Float, y1: Float, radius: Float) {
         val touched = document.strokes.filter { it.isTouchedBy(x0, y0, x1, y1, radius) }
@@ -47,9 +52,15 @@ class PageEditor(private val save: (Edit<PageStroke>) -> Unit) {
         erased.clear()
     }
 
-    fun undo() = replay(history.undo())
+    fun undo() {
+        finishErasing()
+        replay(history.undo())
+    }
 
-    fun redo() = replay(history.redo())
+    fun redo() {
+        finishErasing()
+        replay(history.redo())
+    }
 
     private fun perform(edit: Edit<PageStroke>) {
         if (edit.isEmpty) return
