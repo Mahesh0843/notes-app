@@ -67,6 +67,11 @@ jobs:
                   print("PASS" if problem is None else "FAIL", case.get("name"), case.get("time"))
                   if problem is not None:
                       print("\n".join((problem.text or "").splitlines()[:14]))
+          # A crash of the app ends the run early; its reason is only in the device log.
+          for path in glob.glob("app/build/outputs/androidTest-results/**/logcat*.txt", recursive=True):
+              for line in open(path, errors="replace"):
+                  if any(tag in line for tag in (" E AndroidRuntime", " F DEBUG", " F libc", " A DEBUG", " A libc")):
+                      print("CRASH", line.rstrip()[:240])
           PY
       - name: TEMP screenshots in log
         if: always()
