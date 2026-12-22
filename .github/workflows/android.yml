@@ -54,6 +54,31 @@ jobs:
           sudo udevadm trigger --name-match=kvm
       - name: Write on an emulated tablet
         run: ./gradlew tabletDebugAndroidTest -Pandroid.testoptions.manageddevices.emulator.gpu=swiftshader_indirect
+      - name: Show results
+        if: always()
+        run: |
+          python3 - <<'PY'
+          import glob, xml.etree.ElementTree as ET
+          for path in glob.glob("app/build/outputs/androidTest-results/**/*.xml", recursive=True):
+              for case in ET.parse(path).iter("testcase"):
+                  problem = case.find("failure")
+                  if problem is None:
+                      problem = case.find("error")
+                  print("PASS" if problem is None else "FAIL", case.get("name"), case.get("time"))
+                  if problem is not None:
+                      print("\n".join((problem.text or "").splitlines()[:14]))
+          PY
+      - name: TEMP screenshots in log
+        if: always()
+        run: |
+          pip install -q --break-system-packages pillow
+          python3 - <<'PY'
+          import glob, io, base64
+          from PIL import Image
+          for p in sorted(glob.glob("app/build/outputs/managed_device_android_test_additional_output/**/*.png", recursive=True)):
+              im = Image.open(p).convert("RGB"); im.thumbnail((800, 800)); b = io.BytesIO(); im.save(b, "JPEG", quality=60)
+              print("SHOT", p.split("/")[-1], base64.b64encode(b.getvalue()).decode())
+          PY
       - name: Upload screenshots and reports
         if: always()
         uses: actions/upload-artifact@v7

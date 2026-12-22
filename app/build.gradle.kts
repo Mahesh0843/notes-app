@@ -41,6 +41,7 @@ android {
             device = "Pixel Tablet"
             apiLevel = 35
             systemImageSource = "google"
+            testedAbi = "x86_64"
         }
     }
 }
