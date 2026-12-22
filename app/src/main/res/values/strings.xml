@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">PadNotes</string>
+    <string name="home_status">Version %1$s. This build tests your pen. Writing notes comes in the next milestone.</string>
+    <string name="open_diagnostics">Open pen diagnostics</string>
+    <string name="diagnostics_title">Pen diagnostics</string>
+    <string name="back">Back</string>
+    <string name="clear">Clear</string>
+    <string name="copy_report">Copy report</string>
+    <string name="report_copied">Report copied</string>
+    <string name="pad_hint">Write here with the pen</string>
+    <string name="pad_description">Pen test area</string>
+    <string name="section_live">Live</string>
+    <string name="section_seen">Seen so far</string>
+    <string name="section_display">Display</string>
+    <string name="section_devices">Input devices</string>
+    <string name="section_log">Event log (newest first)</string>
+    <string name="log_empty">Nothing yet. Touch the test area or press a pen button.</string>
+</resources>
