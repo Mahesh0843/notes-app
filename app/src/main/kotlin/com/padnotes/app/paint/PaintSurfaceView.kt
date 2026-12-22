@@ -253,7 +253,7 @@ class PaintSurfaceView(
             return false
         }
         if (!eraser && tools.current == PaintTool.MOVE) {
-            if (!onlyBrush) startLayerMove()
+            if (!onlyBrush) startLayerMove(x, y)
             return !onlyBrush
         }
         requestUnbufferedDispatch(event)
@@ -390,10 +390,10 @@ class PaintSurfaceView(
 
     private var moved: Moved? = null
 
-    private fun startLayerMove() {
+    private fun startLayerMove(x: Float, y: Float) {
         val tiles = session.picture.active.tiles
         val before = moved?.takeIf { it.result === tiles }
-        moving = LayerMove(before?.original ?: tiles, Matrix(before?.matrix ?: Matrix()))
+        moving = LayerMove(before?.original ?: tiles, Matrix(before?.matrix ?: Matrix()), x, y)
     }
 
     private fun finishLayerMove(move: LayerMove) {
@@ -404,19 +404,16 @@ class PaintSurfaceView(
         session.change { withPixels(result) }
     }
 
-    private class LayerMove(val original: Tiles, val matrix: Matrix) {
+    private class LayerMove(val original: Tiles, val matrix: Matrix, private var lastX: Float, private var lastY: Float) {
         val image: Bitmap = original.toBitmap()
         var changed = false
-        private var lastX = Float.NaN
-        private var lastY = 0f
 
         fun follow(event: MotionEvent, v: Viewport) {
             val x = v.toPageX(event.x)
             val y = v.toPageY(event.y)
-            if (!lastX.isNaN()) {
-                matrix.postTranslate(x - lastX, y - lastY)
-                changed = true
-            }
+            if (x == lastX && y == lastY) return
+            matrix.postTranslate(x - lastX, y - lastY)
+            changed = true
             lastX = x
             lastY = y
         }
@@ -459,7 +456,7 @@ class PaintSurfaceView(
     override fun fingersChanged() {
         val count = readFingers()
         if (count > 0) panZoom.rebase(xs, ys, count)
-        if (count == 2 && movesLayer && moving == null) startLayerMove()
+        if (count == 2 && movesLayer && moving == null) startLayerMove(0f, 0f) // Where it starts matters for one finger only.
         if (count == 2) readPinch(apply = false)
     }
 

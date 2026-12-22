@@ -132,6 +132,28 @@ class PaintUiTest {
     }
 
     @Test
+    fun `a layer follows the pen exactly, also in several steps`() {
+        compose.onNodeWithText("🖌️ Art studio").performClick()
+        compose.onNodeWithText("New painting").performClick()
+        surface()
+        viewModel.changeTools { withBrush(PaintBrush.PIXELS).copy(color = Color.RED).withSize(4f) }
+        stroke(MotionEvent.TOOL_TYPE_STYLUS, 0.2f to 0.2f)
+        val before = picture.toBitmap()
+        viewModel.changeTools { copy(tool = PaintTool.MOVE) }
+        stroke(MotionEvent.TOOL_TYPE_STYLUS, 0.5f to 0.5f, 0.6f to 0.5f, 0.7f to 0.6f)
+        stroke(MotionEvent.TOOL_TYPE_STYLUS, 0.1f to 0.1f, 0.2f to 0.2f)
+        val after = picture.toBitmap()
+        fun Bitmap.firstRed(): Pair<Int, Int> {
+            for (y in 0 until height) for (x in 0 until width) if (getPixel(x, y) == Color.RED) return x to y
+            error("Nothing is red")
+        }
+        val (x, y) = before.firstRed()
+        val (movedX, movedY) = after.firstRed()
+        assertEquals(x + 0.3f * 2_304, movedX.toFloat(), 2f)
+        assertEquals(y + 0.2f * 1_536, movedY.toFloat(), 2f)
+    }
+
+    @Test
     fun `playing with a colouring page`() {
         compose.onNodeWithText("🦄 Play").performClick()
         compose.onNodeWithText("New painting").performClick()
