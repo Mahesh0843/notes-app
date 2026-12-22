@@ -22,19 +22,21 @@ import com.padnotes.app.ui.diagnostics.DiagnosticsScreen
 import com.padnotes.app.ui.diagnostics.DiagnosticsViewModel
 import com.padnotes.app.ui.editor.EditorScreen
 import com.padnotes.app.ui.editor.EditorViewModel
-import com.padnotes.app.ui.home.HomeScreen
+import com.padnotes.app.ui.library.LibraryScreen
+import com.padnotes.app.ui.library.LibraryViewModel
 import com.padnotes.app.ui.theme.PadNotesTheme
 import dagger.hilt.android.AndroidEntryPoint
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
+    private val library: LibraryViewModel by viewModels()
     private val editor: EditorViewModel by viewModels()
     private val diagnostics: DiagnosticsViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        setContent { PadNotesTheme { PadNotesApp(editor, diagnostics) } }
+        setContent { PadNotesTheme { PadNotesApp(library, editor, diagnostics) } }
     }
 
     override fun onStop() {
@@ -57,19 +59,24 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private enum class Screen { HOME, EDITOR, DIAGNOSTICS }
+private enum class Screen { LIBRARY, EDITOR, DIAGNOSTICS }
 
 @Composable
-private fun PadNotesApp(editor: EditorViewModel, diagnostics: DiagnosticsViewModel) {
-    var screen by rememberSaveable { mutableStateOf(Screen.HOME) }
-    val goHome = { screen = Screen.HOME }
+private fun PadNotesApp(library: LibraryViewModel, editor: EditorViewModel, diagnostics: DiagnosticsViewModel) {
+    var screen by rememberSaveable { mutableStateOf(Screen.LIBRARY) }
+    var notebook by rememberSaveable { mutableStateOf("") }
+    val goHome = { screen = Screen.LIBRARY }
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         when (screen) {
-            Screen.HOME -> HomeScreen(
-                onOpenPage = { screen = Screen.EDITOR },
+            Screen.LIBRARY -> LibraryScreen(
+                library,
+                onOpen = {
+                    notebook = it
+                    screen = Screen.EDITOR
+                },
                 onOpenDiagnostics = { screen = Screen.DIAGNOSTICS },
             )
-            Screen.EDITOR -> EditorScreen(editor, onBack = goHome)
+            Screen.EDITOR -> EditorScreen(editor, notebook, onBack = goHome)
             Screen.DIAGNOSTICS -> DiagnosticsScreen(diagnostics, onBack = goHome)
         }
     }

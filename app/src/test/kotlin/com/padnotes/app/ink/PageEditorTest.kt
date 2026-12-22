@@ -21,9 +21,9 @@ class PageEditorTest {
     private var canRedo = false
 
     init {
-        editor.onHistoryChange = { undo, redo ->
-            canUndo = undo
-            canRedo = redo
+        editor.onHistoryChange = {
+            canUndo = editor.canUndo
+            canRedo = editor.canRedo
         }
     }
 

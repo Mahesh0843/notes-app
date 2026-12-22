@@ -183,17 +183,18 @@ Focus Pen → MotionEvent (with historical points)
 ### Data model
 
 ```
-Folder    id, parentId?, name, sortOrder, createdAt, updatedAt, deletedAt?
-Notebook  id, folderId?, title, coverColor, favorite, createdAt, updatedAt, deletedAt?
-Page      id, notebookId, position, width, height, template, paperColor,
-          pdfAssetId?, pdfPageIndex?, updatedAt
+Folder    id, name, createdAt, updatedAt
+Notebook  id, folderId?, title, favorite, lastPageId?, createdAt, updatedAt, deletedAt?
+Page      id, notebookId, position, width, height, template, createdAt, updatedAt, deletedAt?
+          (milestone 5 adds pdfAssetId?, pdfPageIndex?)
 Stroke    id, pageId, zOrder, brushFamily, colorArgb, size, epsilon,
           points BLOB, minX, minY, maxX, maxY, formatVersion, createdAt
 Asset     id, sha256, mimeType, fileName, byteSize
 PageText  pageId, recognizedText, language, sourceUpdatedAt   (full-text indexed)
 ```
 
-- IDs are UUIDs and deletes of notebooks and folders are soft, which gives a Trash now and allows sync later.
+- IDs are UUIDs. Deleted notebooks and pages go to the trash and stay there until you erase them. Deleting a
+  folder keeps its notebooks.
 - One row per stroke: saving is a small insert, not a rewrite of the page.
 - `formatVersion` allows the ink encoding to change without breaking old notes.
 - Room migrations are always written and tested. Destructive migration is forbidden.
@@ -235,8 +236,12 @@ follows the whole range needs a custom brush, which is still an experimental par
   across the whole page, far less in handwriting.
 - Its rotated-rectangle hit test misses strokes when the rectangle points exactly down, so the eraser uses
   triangles instead.
-- If the database file itself is damaged, Android's default is to delete it. This must be changed to
-  setting the file aside before backups arrive in milestone 7, better already in milestone 3.
+
+**Decided in milestone 3:**
+
+- A damaged database file is moved aside and reported, never deleted (Android's default is to delete it).
+- Covers are pictures of the first page, so there is no cover colour. Folders are not nested.
+- Dark paper is left for later, as it needs an answer for black ink. Search comes with milestone 6.
 
 ## 7. Performance targets
 

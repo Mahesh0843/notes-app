@@ -3,8 +3,9 @@
 A handwriting notes app for the Xiaomi Pad 7 and Xiaomi Focus Pen.
 Design and milestones: [docs/PLAN.md](docs/PLAN.md). Build prompts: [docs/PROMPT.md](docs/PROMPT.md).
 
-**Status: milestone 2.** One page with pen, highlighter, eraser, undo and redo, palm rejection and zoom.
-Every stroke is saved when the pen lifts. The pen diagnostics screen is included.
+**Status: milestone 3.** A library with notebooks, folders, favourites and a trash. Notebooks have any number
+of pages on blank, ruled, grid or dotted paper. Pen, highlighter, eraser, undo and redo, palm rejection and
+zoom work as before, and every stroke is saved when the pen lifts.
 
 ## Get the APK
 
@@ -44,6 +45,16 @@ Actions secret named `DEBUG_KEYSTORE_BASE64`. Without it, every build gets a new
 warning. The secret is an Android debug keystore, encoded as base64. Never commit it: this repository is
 public, and anyone with the key could sign an app that replaces yours.
 
+## Library checklist (milestone 3)
+
+1. If you had version 0.3.0 with the same signing key, install over it. Your page must be in a notebook
+   called *My notes*, with all its ink.
+2. Create a notebook, write on it, add pages with **+**, and turn pages with the arrows. Try turning a page
+   the moment you lift the pen: the last stroke must be there when you return.
+3. Move a notebook to the trash, then restore it from **Trash**. Do the same with a single page.
+4. Create many notebooks and scroll the library quickly. Watch for stutter.
+5. Try each kind of paper (*⋮ > Paper*). Tell me if the lines are too faint, too strong or too close.
+
 ## Saving checklist (milestone 2)
 
 1. Write a line and force-stop PadNotes straight after lifting the pen (*Settings > Apps > PadNotes >
@@ -57,7 +68,7 @@ public, and anyone with the key could sign an app that replaces yours.
 
 ## Writing checklist (milestone 1)
 
-Open PadNotes and tap **Open page**.
+Open PadNotes and create a notebook.
 
 1. Write half a page normally with your palm resting on the glass. Look for stray marks, gaps in lines,
    and the page shifting under your hand.

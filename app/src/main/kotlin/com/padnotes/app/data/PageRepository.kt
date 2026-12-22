@@ -3,8 +3,8 @@ package com.padnotes.app.data
 import android.util.Log
 import com.padnotes.app.editor.Edit
 import com.padnotes.app.editor.PageSize
+import com.padnotes.app.editor.PaperTemplate
 import com.padnotes.app.ink.PageStroke
-import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -21,7 +21,13 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /** [unreadable] strokes stay in the database but cannot be shown by this version of the app. */
-class LoadedPage(val id: String, val strokes: List<PageStroke>, val unreadable: Int)
+class LoadedPage(
+    val id: String,
+    val size: PageSize,
+    val template: PaperTemplate,
+    val strokes: List<PageStroke>,
+    val unreadable: Int,
+)
 
 enum class SaveState { SAVED, SAVING, FAILED }
 
@@ -51,14 +57,11 @@ class PageRepository(
         }
     }
 
-    suspend fun openFirstPage(): LoadedPage = withContext(io) {
-        val page = dao.firstPage() ?: PageEntity(
-            id = UUID.randomUUID().toString(),
-            width = PageSize.A4.width,
-            height = PageSize.A4.height,
-            createdAt = now(),
-            updatedAt = now(),
-        ).also { dao.insertPage(it) }
+    /** Null if there is no such page. */
+    suspend fun load(pageId: String): LoadedPage? = withContext(io) {
+        // Strokes that are not stored yet would be missing.
+        queue.first { waiting -> waiting.none { it.pageId == pageId } }
+        val page = dao.page(pageId) ?: return@withContext null
 
         // Rebuilding the outlines is the slow part, so it is spread over the processor's cores.
         val strokes = coroutineScope {
@@ -67,7 +70,13 @@ class PageRepository(
                 async(Dispatchers.Default) { rows.map(::decode) }
             }.awaitAll().flatten()
         }
-        LoadedPage(page.id, strokes.filterNotNull(), unreadable = strokes.count { it == null })
+        LoadedPage(
+            page.id,
+            PageSize(page.width, page.height),
+            PaperTemplate.of(page.template),
+            strokes.filterNotNull(),
+            unreadable = strokes.count { it == null },
+        )
     }
 
     private fun decode(row: StrokeEntity): PageStroke? = try {

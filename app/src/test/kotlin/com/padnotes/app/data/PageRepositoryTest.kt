@@ -4,9 +4,9 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.view.View.MeasureSpec
-import androidx.room.Room
 import com.padnotes.app.editor.Edit
 import com.padnotes.app.editor.PageSize
+import com.padnotes.app.editor.PaperTemplate
 import com.padnotes.app.editor.Tool
 import com.padnotes.app.editor.ToolState
 import com.padnotes.app.editor.Viewport
@@ -43,7 +43,7 @@ class PageRepositoryTest {
     private var scope = CoroutineScope(SupervisorJob())
     private var database = open()
 
-    private fun open() = Room.databaseBuilder(context, PadDatabase::class.java, "test.db").build()
+    private fun open() = openPadDatabase(context, "test.db")
 
     private fun repository(dao: PageDao = database.pages()) = PageRepository(dao, scope, Dispatchers.IO)
 
@@ -53,6 +53,12 @@ class PageRepositoryTest {
         scope = CoroutineScope(SupervisorJob())
         database = open()
         return repository()
+    }
+
+    private suspend fun firstPage(repository: PageRepository): LoadedPage {
+        val library = LibraryRepository(database)
+        val notebook = library.notebooks.first().firstOrNull()?.id ?: library.createNotebook("Test", PaperTemplate.BLANK)
+        return repository.load(library.observePages(notebook).first().single().id)!!
     }
 
     private fun test(block: suspend () -> Unit) = runBlocking { withTimeout(30.seconds) { block() } }
@@ -68,11 +74,11 @@ class PageRepositoryTest {
         val pen = testStroke("a", 0, ToolState().withStyle { copy(size = 4.5f) }, pressure = 0.9f) { 300f + 90 * sin(it / 9f) }
         val highlight = testStroke("b", 1, ToolState(tool = Tool.HIGHLIGHTER)) { 300f }
         val before = repository()
-        val page = before.openFirstPage()
+        val page = firstPage(before)
         before.save(page.id, Edit(added = listOf(pen, highlight)))
         before.flush()
 
-        val after = restart().openFirstPage()
+        val after = firstPage(restart())
         assertEquals(page.id, after.id)
         assertEquals(listOf("a", "b"), after.strokes.map { it.id })
         assertEquals(listOf(Tool.PEN, Tool.HIGHLIGHTER), after.strokes.map { it.tool })
@@ -99,7 +105,7 @@ class PageRepositoryTest {
     @Test
     fun `edits are stored in the order they were made`() = test {
         val before = repository()
-        val page = before.openFirstPage()
+        val page = firstPage(before)
         val strokes = List(20) { i -> testStroke("s$i", i.toLong()) { 100f + i * 20 } }
         strokes.forEach { before.save(page.id, Edit(added = listOf(it))) }
         before.save(page.id, Edit(removed = strokes.subList(5, 10)))
@@ -107,7 +113,7 @@ class PageRepositoryTest {
         before.flush()
         assertEquals(SaveState.SAVED, before.saveState.first { it != SaveState.SAVING })
         val expected = strokes.map { it.id } - setOf("s7", "s8", "s9")
-        assertEquals(expected, restart().openFirstPage().strokes.map { it.id })
+        assertEquals(expected, firstPage(restart()).strokes.map { it.id })
     }
 
     @Test
@@ -121,27 +127,27 @@ class PageRepositoryTest {
             }
         }
         val repository = repository(failing)
-        val page = repository.openFirstPage()
+        val page = firstPage(repository)
         repository.save(page.id, Edit(added = listOf(testStroke("a", 0) { 100f })))
         repository.saveState.first { it == SaveState.FAILED }
         repository.save(page.id, Edit(added = listOf(testStroke("b", 1) { 200f })))
         assertEquals("still a problem", SaveState.FAILED, repository.saveState.value)
         broken = false
         repository.flush()
-        assertEquals(listOf("a", "b"), restart().openFirstPage().strokes.map { it.id })
+        assertEquals(listOf("a", "b"), firstPage(restart()).strokes.map { it.id })
     }
 
     @Test
     fun `an unreadable stroke is skipped but kept`() = test {
         val before = repository()
-        val page = before.openFirstPage()
+        val page = firstPage(before)
         before.save(page.id, Edit(added = listOf(testStroke("good", 0) { 100f }, testStroke("bad", 1) { 200f }, testStroke("newer", 2) { 300f })))
         before.flush()
         database.openHelper.writableDatabase.apply {
             execSQL("UPDATE stroke SET points = x'00FF13' WHERE id = 'bad'")
             execSQL("UPDATE stroke SET formatVersion = 99 WHERE id = 'newer'")
         }
-        val after = restart().openFirstPage()
+        val after = firstPage(restart())
         assertEquals(listOf("good"), after.strokes.map { it.id })
         assertEquals(2, after.unreadable)
         assertEquals(3, database.pages().strokeIds(page.id).size)
@@ -150,13 +156,13 @@ class PageRepositoryTest {
     @Test
     fun `a page of 2000 strokes loads completely`() = test {
         val before = repository()
-        val page = before.openFirstPage()
+        val page = firstPage(before)
         val strokes = List(2_000) { i ->
             testStroke("s$i", i.toLong(), endX = 140f) { 100f + i % 100 * 12 + 5 * sin(it / 5f) }
         }
         before.save(page.id, Edit(added = strokes))
         before.flush()
-        val (after, time) = measureTimedValue { restart().openFirstPage() }
+        val (after, time) = measureTimedValue { firstPage(restart()) }
         println("Loading 2000 strokes took $time on this computer")
         assertEquals(2_000, after.strokes.size)
     }

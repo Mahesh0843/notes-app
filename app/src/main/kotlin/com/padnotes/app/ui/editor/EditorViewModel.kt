@@ -3,36 +3,58 @@ package com.padnotes.app.ui.editor
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.padnotes.app.R
+import com.padnotes.app.data.LibraryRepository
+import com.padnotes.app.data.PageEntity
 import com.padnotes.app.data.PageRepository
 import com.padnotes.app.data.SaveState
+import com.padnotes.app.data.Thumbnails
+import com.padnotes.app.editor.PaperTemplate
 import com.padnotes.app.editor.ToolState
+import com.padnotes.app.ink.PageDocument
 import com.padnotes.app.ink.PageEditor
 import com.padnotes.app.ink.PagePosition
+import com.padnotes.app.ui.common.Notice
+import com.padnotes.app.ui.common.reportFailure
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
 
+/** A page that is ready for writing. [unreadable] strokes are stored but cannot be shown. */
+class OpenPage(val id: String, val editor: PageEditor, val unreadable: Int)
+
 data class EditorState(
-    /** Writing is possible only after loading, so that new strokes are placed after the stored ones. */
-    val loaded: Boolean = false,
+    val title: String = "",
+    val pageIds: List<String> = emptyList(),
+    /** Null until loaded: new strokes must be placed after the stored ones. */
+    val page: OpenPage? = null,
+    val template: PaperTemplate = PaperTemplate.BLANK,
     val couldNotOpen: Boolean = false,
-    val unreadable: Int = 0,
     val canUndo: Boolean = false,
     val canRedo: Boolean = false,
-)
+) {
+    val index get() = pageIds.indexOf(page?.id)
+}
 
+/** The open notebook. All functions are for the main thread. */
 @HiltViewModel
-class EditorViewModel @Inject constructor(private val pages: PageRepository) : ViewModel() {
-    private var pageId: String? = null
-    val editor = PageEditor { edit -> pageId?.let { pages.save(it, edit) } }
+class EditorViewModel @Inject constructor(
+    private val pages: PageRepository,
+    private val library: LibraryRepository,
+    val thumbnails: Thumbnails,
+) : ViewModel() {
     val position = PagePosition()
     val saveState: StateFlow<SaveState> = pages.saveState
+    val notice = MutableStateFlow<Notice?>(null)
 
     private val _state = MutableStateFlow(EditorState())
     val state: StateFlow<EditorState> = _state
@@ -40,21 +62,144 @@ class EditorViewModel @Inject constructor(private val pages: PageRepository) : V
     private val _tools = MutableStateFlow(ToolState())
     val tools: StateFlow<ToolState> = _tools
 
-    init {
-        editor.onHistoryChange = { undo, redo -> _state.update { it.copy(canUndo = undo, canRedo = redo) } }
-        viewModelScope.launch {
-            val page = try {
-                pages.openFirstPage()
+    private var notebookId: String? = null
+    private var following: Job? = null
+    private var loading: Job? = null
+    private var livePages: List<PageEntity> = emptyList()
+
+    /** The page to show as soon as it is in the notebook. */
+    private var wanted: String? = null
+    private var shownIndex = 0
+
+    /** Recently shown pages, which keep their undo history. The latest is last. */
+    private val recent = LinkedHashMap<String, OpenPage>(8, 0.75f, true)
+
+    fun open(id: String) {
+        if (id == notebookId && following?.isActive == true) return
+        following?.cancel()
+        loading?.cancel()
+        if (id != notebookId) recent.clear()
+        notebookId = id
+        livePages = emptyList()
+        _state.value = EditorState()
+        following = viewModelScope.launch {
+            try {
+                val notebook = checkNotNull(library.notebook(id)) { "No such notebook" }
+                wanted = notebook.lastPageId
+                shownIndex = 0
+                _state.update { it.copy(title = notebook.title) }
+                // Writing changes the time of a page, which does not matter here.
+                library.observePages(id).distinctUntilChangedBy { list -> list.map { it.id to it.template } }.collect {
+                    livePages = it
+                    showRightPage()
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                Log.e("EditorViewModel", "Could not open the page", e)
+                Log.e(TAG, "Could not open the notebook", e)
                 _state.update { it.copy(couldNotOpen = true) }
-                return@launch
             }
-            pageId = page.id
-            editor.load(page.strokes)
-            _state.update { it.copy(loaded = true, unreadable = page.unreadable) }
+        }
+    }
+
+    /** Called when the editor is left. */
+    fun close() {
+        following?.cancel()
+        loading?.cancel()
+    }
+
+    /** With the times of the pages, for their pictures. */
+    fun observePages(): Flow<List<PageEntity>> = library.observePages(checkNotNull(notebookId))
+
+    fun turnTo(pageId: String) {
+        wanted = pageId
+        showRightPage()
+    }
+
+    fun turnBy(pages: Int) {
+        // Counted from the page asked for last, so that quick taps add up.
+        val ids = livePages.map { it.id }
+        val from = ids.indexOf(wanted).takeIf { it >= 0 } ?: _state.value.index
+        ids.getOrNull(from + pages)?.let(::turnTo)
+    }
+
+    /** The wanted page, or else the one shown, or else one next to where that was. */
+    private fun showRightPage() {
+        if (livePages.isEmpty()) return
+        val shown = _state.value.page?.id
+        val target = livePages.find { it.id == wanted }
+            ?: livePages.find { it.id == shown }
+            ?: livePages[shownIndex.coerceIn(livePages.indices)]
+        for (page in livePages) recent[page.id]?.editor?.document?.template = PaperTemplate.of(page.template)
+        _state.update { s ->
+            s.copy(
+                pageIds = livePages.map { it.id },
+                template = PaperTemplate.of((livePages.find { it.id == s.page?.id } ?: target).template),
+            )
+        }
+        loading?.cancel()
+        if (target.id == shown) {
+            shownIndex = _state.value.index
+            return
+        }
+        recent[target.id]?.let { return show(it) }
+        loading = viewModelScope.launch {
+            try {
+                val loaded = checkNotNull(pages.load(target.id)) { "No such page" }
+                val editor = PageEditor(PageDocument(loaded.size, loaded.template)) { edit -> pages.save(target.id, edit) }
+                editor.load(loaded.strokes)
+                editor.onHistoryChange = { if (_state.value.page?.editor === editor) updateHistory(editor) }
+                val page = OpenPage(target.id, editor, loaded.unreadable)
+                recent[target.id] = page
+                if (recent.size > KEEP_PAGES) recent.remove(recent.keys.first())
+                show(page)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e(TAG, "Could not open a page", e)
+                if (_state.value.page == null) _state.update { it.copy(couldNotOpen = true) }
+                notice.value = Notice(R.string.could_not_open)
+                wanted = null
+            }
+        }
+    }
+
+    private fun show(page: OpenPage) {
+        _state.update { it.copy(page = page, template = page.editor.document.template, couldNotOpen = false) }
+        updateHistory(page.editor)
+        shownIndex = _state.value.index
+        wanted = page.id
+        val notebook = notebookId ?: return
+        viewModelScope.launch { notice.reportFailure { library.setLastPage(notebook, page.id) } }
+    }
+
+    private fun updateHistory(editor: PageEditor) =
+        _state.update { it.copy(canUndo = editor.canUndo, canRedo = editor.canRedo) }
+
+    private fun change(action: suspend () -> Unit) {
+        viewModelScope.launch { notice.reportFailure(action) }
+    }
+
+    fun undo() = _state.value.page?.editor?.undo()
+
+    fun redo() = _state.value.page?.editor?.redo()
+
+    fun clear() = _state.value.page?.editor?.clear()
+
+    fun addPage(after: String? = _state.value.page?.id) = change { if (after != null) turnTo(library.addPage(after)) }
+
+    fun movePage(id: String, by: Int) = change { library.movePage(id, by) }
+
+    fun setTemplate(template: PaperTemplate) = change { _state.value.page?.let { library.setTemplate(it.id, template) } }
+
+    fun trashPage(id: String) = change {
+        if (wanted == id) wanted = null
+        library.trashPage(id)
+        notice.value = Notice(R.string.page_trashed) {
+            change {
+                library.restorePage(id)
+                turnTo(id)
+            }
         }
     }
 
@@ -69,6 +214,8 @@ class EditorViewModel @Inject constructor(private val pages: PageRepository) : V
     }
 
     private companion object {
+        const val TAG = "EditorViewModel"
         const val FLUSH_LIMIT_MS = 1_000L
+        const val KEEP_PAGES = 5
     }
 }

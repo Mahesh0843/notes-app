@@ -11,6 +11,7 @@ import androidx.ink.strokes.Stroke
 import com.padnotes.app.editor.Area
 import com.padnotes.app.editor.Edit
 import com.padnotes.app.editor.PageSize
+import com.padnotes.app.editor.PaperTemplate
 import com.padnotes.app.editor.Tool
 import kotlin.math.hypot
 
@@ -37,9 +38,16 @@ class PageStroke(val id: String, val zOrder: Long, val tool: Tool, val stroke: S
 }
 
 /** The strokes of the open page, in drawing order. Use on the main thread. */
-class PageDocument(val size: PageSize = PageSize.A4) {
+class PageDocument(val size: PageSize = PageSize.A4, template: PaperTemplate = PaperTemplate.BLANK) {
     private val _strokes = ArrayList<PageStroke>()
     val strokes: List<PageStroke> get() = _strokes
+
+    var template = template
+        set(value) {
+            if (field == value) return
+            field = value
+            onChange?.invoke(Change.REPLACED)
+        }
 
     /** Called after every change. [Change.REPLACED] means that earlier strokes may differ. */
     var onChange: ((Change) -> Unit)? = null

@@ -13,13 +13,43 @@ import androidx.room.Query
 import androidx.room.RoomDatabase
 import androidx.room.Transaction
 
-@Entity(tableName = "page")
-class PageEntity(
+@Entity(tableName = "folder")
+data class FolderEntity(@PrimaryKey val id: String, val name: String, val createdAt: Long, val updatedAt: Long)
+
+/** A notebook with a [deletedAt] is in the trash. */
+@Entity(
+    tableName = "notebook",
+    foreignKeys = [ForeignKey(FolderEntity::class, ["id"], ["folderId"], onDelete = ForeignKey.SET_NULL)],
+    indices = [Index("folderId")],
+)
+data class NotebookEntity(
     @PrimaryKey val id: String,
-    val width: Float,
-    val height: Float,
+    val folderId: String?,
+    val title: String,
+    val favorite: Boolean,
+    /** The page to open the notebook at. It may no longer exist. */
+    val lastPageId: String?,
     val createdAt: Long,
     val updatedAt: Long,
+    val deletedAt: Long?,
+)
+
+/** A page with a [deletedAt] is in the trash. [updatedAt] changes whenever the page looks different. */
+@Entity(
+    tableName = "page",
+    foreignKeys = [ForeignKey(NotebookEntity::class, ["id"], ["notebookId"], onDelete = ForeignKey.CASCADE)],
+    indices = [Index("notebookId", "position")],
+)
+data class PageEntity(
+    @PrimaryKey val id: String,
+    val notebookId: String,
+    val position: Int,
+    val width: Float,
+    val height: Float,
+    val template: String,
+    val createdAt: Long,
+    val updatedAt: Long,
+    val deletedAt: Long?,
 )
 
 /** One finished stroke. [points] holds the pen input, encoded as [formatVersion] says. */
@@ -45,13 +75,11 @@ class StrokeEntity(
     val createdAt: Long,
 )
 
+/** The ink on pages. */
 @Dao
 interface PageDao {
-    @Query("SELECT * FROM page ORDER BY createdAt LIMIT 1")
-    suspend fun firstPage(): PageEntity?
-
-    @Insert
-    suspend fun insertPage(page: PageEntity)
+    @Query("SELECT * FROM page WHERE id = :pageId")
+    suspend fun page(pageId: String): PageEntity?
 
     @Query("SELECT id FROM stroke WHERE pageId = :pageId ORDER BY zOrder")
     suspend fun strokeIds(pageId: String): List<String>
@@ -70,19 +98,29 @@ interface PageDao {
     @Query("UPDATE page SET updatedAt = :time WHERE id = :pageId")
     suspend fun touchPage(pageId: String, time: Long)
 
+    @Query("UPDATE notebook SET updatedAt = :time WHERE id = (SELECT notebookId FROM page WHERE id = :pageId)")
+    suspend fun touchNotebookOf(pageId: String, time: Long)
+
     /** All or nothing, so that a crash can never leave half an action behind. */
     @Transaction
     suspend fun change(pageId: String, removed: List<String>, added: List<StrokeEntity>, time: Long) {
+        // Deleted forever in the meantime. Failing here would block the saving of all other pages.
+        if (page(pageId) == null) return
         removed.forEach { deleteStroke(it) }
         insertStrokes(added)
         touchPage(pageId, time)
+        touchNotebookOf(pageId, time)
     }
 }
 
 /** Every change of the tables needs a new version and a tested migration. Never a destructive one. */
-@Database(entities = [PageEntity::class, StrokeEntity::class], version = 1)
+@Database(
+    entities = [FolderEntity::class, NotebookEntity::class, PageEntity::class, StrokeEntity::class],
+    version = 2,
+)
 abstract class PadDatabase : RoomDatabase() {
     abstract fun pages(): PageDao
+    abstract fun library(): LibraryDao
 
     companion object {
         const val FILE = "padnotes.db"

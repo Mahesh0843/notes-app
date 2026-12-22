@@ -10,6 +10,7 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -34,12 +35,12 @@ import org.junit.runner.RunWith
  */
 @RunWith(AndroidJUnit4::class)
 class PenWritingTest {
-    /** Every test starts with an empty page. Runs before the app is opened. */
+    /** Every test starts with an empty library. Runs before the app is opened. */
     @get:Rule(order = 0)
-    val emptyPage = object : ExternalResource() {
+    val emptyLibrary = object : ExternalResource() {
         override fun before() {
             if (databaseFile.exists()) {
-                database { execSQL("DELETE FROM stroke"); execSQL("DELETE FROM page") }
+                database { for (table in listOf("stroke", "page", "notebook", "folder")) execSQL("DELETE FROM $table") }
             }
         }
     }
@@ -49,7 +50,7 @@ class PenWritingTest {
 
     private lateinit var surface: InkSurfaceView
     private val editor get() = ViewModelProvider(compose.activity)[EditorViewModel::class.java]
-    private val strokes get() = editor.editor.document.strokes
+    private val strokes get() = editor.state.value.page!!.editor.document.strokes
     private val viewport get() = editor.position.viewport!!
     private var downTime = 0L
 
@@ -60,10 +61,21 @@ class PenWritingTest {
 
     @Before
     fun openPage() {
-        compose.onNodeWithText("Open page").performClick()
+        compose.onNodeWithText("New notebook").performClick()
+        compose.onNodeWithText("Blank").performClick()
+        compose.onNodeWithText("Create").performClick()
+        awaitSurface()
+        SystemClock.sleep(500)
+    }
+
+    private fun awaitSurface() {
         compose.waitUntil(10_000) { find(compose.activity.window.decorView) != null }
         surface = find(compose.activity.window.decorView)!!
-        SystemClock.sleep(500)
+    }
+
+    private fun openNotebook() {
+        compose.waitUntil(10_000) { compose.onAllNodesWithText(NOTEBOOK).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText(NOTEBOOK).performClick()
     }
 
     private val databaseFile
@@ -240,10 +252,10 @@ class PenWritingTest {
         drawLine(midX - 300, midX + 300, midY)
         waitForStrokes(1)
         compose.onNodeWithText("Back").performClick()
-        compose.onNodeWithText("Open page").performClick()
+        openNotebook()
+        awaitSurface()
         compose.activityRule.scenario.recreate()
-        compose.waitForIdle()
-        surface = find(compose.activity.window.decorView)!!
+        awaitSurface()
         assertEquals(1, strokes.size)
         assertTrue(screenshot("11-recreated").darkest(midX, midY) < 0.3f)
     }
@@ -252,9 +264,11 @@ class PenWritingTest {
     fun clearingAsksFirst() {
         drawLine(midX - 300, midX + 300, midY)
         waitForStrokes(1)
+        compose.onNodeWithContentDescription("More").performClick()
         compose.onNodeWithText("Clear page").performClick()
         compose.onNodeWithText("Cancel").performClick()
         assertEquals(1, strokes.size)
+        compose.onNodeWithContentDescription("More").performClick()
         compose.onNodeWithText("Clear page").performClick()
         compose.onNodeWithText("Clear page now").performClick()
         compose.waitForIdle()
@@ -270,7 +284,7 @@ class PenWritingTest {
         waitForStored(2)
         compose.activityRule.scenario.close()
         ActivityScenario.launch(MainActivity::class.java).use { again ->
-            compose.onNodeWithText("Open page").performClick()
+            openNotebook()
             var opened: InkSurfaceView? = null
             compose.waitUntil(10_000) {
                 again.onActivity { opened = find(it.window.decorView) }
@@ -324,5 +338,81 @@ class PenWritingTest {
         tap(3)
         waitForStrokes(1)
         waitForStored(1)
+    }
+
+    private fun pageIndex() = editor.state.value.index
+
+    @Test
+    fun eachPageKeepsItsOwnInkAndUndoHistory() {
+        drawLine(midX - 300, midX + 300, midY)
+        compose.onNodeWithContentDescription("Add page").performClick() // Straight after lifting the pen.
+        compose.waitUntil(5_000) { pageIndex() == 1 }
+        assertEquals(0, strokes.size)
+        assertTrue("the first page's ink must be gone", screenshot("16-second-page").darkest(midX, midY) > 0.9f)
+        drawLine(midX - 300, midX + 300, midY + 100)
+        drawLine(midX - 300, midX + 300, midY + 150)
+        waitForStored(3)
+
+        compose.onNodeWithContentDescription("Previous page").performClick()
+        compose.waitUntil(5_000) { pageIndex() == 0 }
+        val first = screenshot("17-first-page")
+        assertEquals(1, strokes.size)
+        assertTrue(first.darkest(midX, midY) < 0.3f)
+        assertTrue(first.darkest(midX, midY + 100) > 0.9f)
+        compose.onNodeWithContentDescription("Undo").performClick()
+        waitForStored(2)
+
+        compose.onNodeWithContentDescription("Next page").performClick()
+        compose.waitUntil(5_000) { pageIndex() == 1 }
+        assertEquals(2, strokes.size)
+    }
+
+    @Test
+    fun strokeIsKeptWhenThePageIsLeftAtOnce() {
+        for (i in 1..3) {
+            drawLine(midX - 300, midX + 300, midY + i * 40)
+            // Without waiting for anything, unlike a click by the test library.
+            compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+            openNotebook()
+            awaitSurface()
+        }
+        waitForStored(3)
+        assertEquals(3, strokes.size)
+    }
+
+    @Test
+    fun paperIsPrintedAndPagesCanBeTrashedAndRestored() {
+        compose.onNodeWithContentDescription("More").performClick()
+        compose.onNodeWithText("Paper").performClick()
+        compose.onNodeWithText("Ruled").performClick()
+        compose.onNodeWithText("Done").performClick()
+        compose.waitUntil(5_000) { strokes.isEmpty() && editor.state.value.template.key == "ruled" }
+        drawLine(midX - 300, midX + 300, midY)
+        waitForStored(1)
+        screenshot("18-ruled")
+        compose.onNodeWithContentDescription("Add page").performClick()
+        compose.waitUntil(5_000) { pageIndex() == 1 && editor.state.value.template.key == "ruled" }
+
+        compose.onNodeWithText("Pages").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("Page 2").fetchSemanticsNodes().isNotEmpty() }
+        SystemClock.sleep(1_000)
+        screenshot("19-overview")
+        compose.onNodeWithContentDescription("Options for Page 1").performClick()
+        compose.onNodeWithText("Move to trash").performClick()
+        compose.waitUntil(5_000) { editor.state.value.pageIds.size == 1 }
+        compose.onNodeWithText("Undo").performClick()
+        compose.waitUntil(5_000) { editor.state.value.pageIds.size == 2 && pageIndex() == 0 }
+        compose.onNodeWithText("Page 1").performClick()
+        awaitSurface()
+        assertEquals(1, strokes.size)
+        assertTrue(screenshot("20-restored").darkest(midX, midY) < 0.3f)
+        compose.onNodeWithText("Back").performClick()
+        compose.waitUntil(10_000) { compose.onAllNodesWithText(NOTEBOOK).fetchSemanticsNodes().isNotEmpty() }
+        SystemClock.sleep(1_000)
+        screenshot("21-library")
+    }
+
+    private companion object {
+        const val NOTEBOOK = "Untitled notebook"
     }
 }

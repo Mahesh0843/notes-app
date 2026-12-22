@@ -24,10 +24,15 @@ import kotlin.math.ceil
  * costs the same however full the page is. They are folded into the image while the pen is resting.
  */
 @SuppressLint("ViewConstructor")
-class DryInkView(context: Context, private val document: PageDocument) : View(context) {
+class DryInkView(context: Context, document: PageDocument) : View(context) {
+    var document = document
+        set(value) {
+            field = value
+            onDocumentChanged(PageDocument.Change.REPLACED)
+        }
+
     private val renderer = CanvasStrokeRenderer.create()
     private val density = resources.displayMetrics.density
-    private val paperPaint = Paint().apply { color = PAPER }
     private val edgePaint = Paint().apply {
         color = PAPER_EDGE
         style = Paint.Style.STROKE
@@ -96,8 +101,12 @@ class DryInkView(context: Context, private val document: PageDocument) : View(co
         val v = viewport
         val right = v.toViewX(limits.page.width)
         val bottom = v.toViewY(limits.page.height)
-        canvas.drawRect(v.offsetX, v.offsetY, right, bottom, paperPaint)
         canvas.withClip(v.offsetX, v.offsetY, right, bottom) {
+            withSave {
+                translate(v.offsetX, v.offsetY)
+                scale(v.scale, v.scale)
+                Paper.draw(this, document.size, document.template)
+            }
             if (isHardwareAccelerated) {
                 if (cache?.isUsable(v, limits, moving) != true) redrawSettled(v, limits)
                 drawSettled(this, v)
@@ -160,7 +169,6 @@ class DryInkView(context: Context, private val document: PageDocument) : View(co
     }
 
     private companion object {
-        const val PAPER = 0xFFFFFFFF.toInt()
         const val PAPER_EDGE = 0x33000000
         const val ERASER_RING = 0x99000000.toInt()
         const val SETTLE_AT = 32

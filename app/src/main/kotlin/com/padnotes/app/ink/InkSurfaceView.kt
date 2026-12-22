@@ -8,6 +8,7 @@ import android.graphics.RectF
 import android.view.MotionEvent
 import android.view.ViewConfiguration
 import android.widget.FrameLayout
+import androidx.ink.authoring.ExperimentalInkHandoffApi
 import androidx.ink.authoring.InProgressStrokeId
 import androidx.ink.authoring.InProgressStrokesFinishedListener
 import androidx.ink.authoring.InProgressStrokesView
@@ -20,6 +21,7 @@ import com.padnotes.app.editor.ToolState
 import com.padnotes.app.editor.TouchRouter
 import com.padnotes.app.editor.Viewport
 import com.padnotes.app.editor.ViewportLimits
+import java.util.concurrent.TimeUnit
 
 /** Where the page is shown. Kept outside the view so that it survives the view being recreated. */
 class PagePosition {
@@ -34,14 +36,14 @@ class PagePosition {
 @SuppressLint("ViewConstructor")
 class InkSurfaceView(
     context: Context,
-    private val editor: PageEditor,
+    private var editor: PageEditor,
     private val position: PagePosition,
     private val insetPx: Float,
     private val onZoomChanged: (percent: Int) -> Unit,
 ) : FrameLayout(context), TouchRouter.Actions, InProgressStrokesFinishedListener {
 
     var tools = ToolState()
-    private val document = editor.document
+    private val document get() = editor.document
 
     private val dry = DryInkView(context, document)
     private val wet = InProgressStrokesView(context)
@@ -53,8 +55,9 @@ class InkSurfaceView(
 
     private var strokeId: InProgressStrokeId? = null
 
-    /** The tool of each stroke that the wet layer has not handed over yet. */
-    private val strokeTools = HashMap<InProgressStrokeId, Tool>()
+    /** Where each stroke belongs that the wet layer has not handed over yet. */
+    private class Origin(val editor: PageEditor, val tool: Tool)
+    private val origins = HashMap<InProgressStrokeId, Origin>()
 
     private var erasing = false
     private var erasedToX = 0f
@@ -81,10 +84,44 @@ class InkSurfaceView(
     }
 
     override fun onDetachedFromWindow() {
-        if (erasing) editor.finishErasing()
-        erasing = false
+        finishWriting()
         document.onChange = null
         super.onDetachedFromWindow()
+    }
+
+    /** Turns to another page, keeping the zoom, and starts at its top. */
+    fun show(page: PageEditor) {
+        if (page === editor) return
+        finishErasing()
+        document.onChange = null
+        editor = page
+        if (isAttachedToWindow) document.onChange = dry::onDocumentChanged
+        dry.document = document
+        val limits = position.limits?.copy(page = document.size) ?: return
+        position.limits = limits
+        val shown = position.viewport ?: limits.fit()
+        moveTo(limits.clamp(shown.copy(offsetY = limits.fit().offsetY)), moving = false)
+    }
+
+    /**
+     * Takes over what the pen has written so far. The wet layer normally does this by itself shortly after
+     * the pen lifts, but not once the page is no longer shown.
+     */
+    @SuppressLint("RestrictedApi") // Public and made for this, but not declared final by the library yet.
+    @OptIn(ExperimentalInkHandoffApi::class)
+    fun finishWriting() {
+        finishErasing()
+        strokeId = null
+        if (origins.isEmpty()) return
+        wet.flush(FLUSH_MS, TimeUnit.MILLISECONDS)
+        val left = wet.getFinishedStrokes()
+        if (left.isNotEmpty()) onStrokesFinished(left)
+    }
+
+    private fun finishErasing() {
+        if (!erasing) return
+        editor.finishErasing()
+        stopErasing()
     }
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
@@ -197,7 +234,7 @@ class InkSurfaceView(
         }
         predictor.record(event)
         val brush = brushFor(tools.tool, style.color, style.size)
-        strokeId = wet.startStroke(event, pointerId, brush, viewToPage).also { strokeTools[it] = tools.tool }
+        strokeId = wet.startStroke(event, pointerId, brush, viewToPage).also { origins[it] = Origin(editor, tools.tool) }
     }
 
     override fun extendStroke(pointerId: Int) {
@@ -239,7 +276,7 @@ class InkSurfaceView(
         }
         strokeId?.let {
             wet.cancelStroke(it, event)
-            strokeTools.remove(it)
+            origins.remove(it)
         }
         strokeId = null
     }
@@ -262,7 +299,10 @@ class InkSurfaceView(
 
     /** Both layers must change in the same frame, or the stroke would flicker. */
     override fun onStrokesFinished(strokes: Map<InProgressStrokeId, Stroke>) {
-        editor.add(strokes.map { (id, stroke) -> (strokeTools.remove(id) ?: Tool.PEN) to stroke })
+        // The page may have been turned since a stroke was written. Each goes to its own page.
+        strokes.mapNotNull { (id, stroke) -> origins.remove(id)?.let { it to stroke } }
+            .groupBy({ (origin, _) -> origin.editor }, { (origin, stroke) -> origin.tool to stroke })
+            .forEach { (page, written) -> page.add(written) }
         wet.removeFinishedStrokes(strokes.keys)
     }
 
@@ -316,5 +356,6 @@ class InkSurfaceView(
     companion object {
         const val TOOLBAR_CORNER_DP = 20
         private const val ERASER_RADIUS_DP = 7
+        private const val FLUSH_MS = 500L
     }
 }

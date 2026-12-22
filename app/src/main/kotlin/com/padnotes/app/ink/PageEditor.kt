@@ -7,15 +7,16 @@ import com.padnotes.app.editor.Tool
 import java.util.UUID
 
 /** Every change to the page goes through here, so that screen, undo history and storage always agree. */
-class PageEditor(private val save: (Edit<PageStroke>) -> Unit) {
-    val document = PageDocument()
+class PageEditor(val document: PageDocument = PageDocument(), private val save: (Edit<PageStroke>) -> Unit) {
     private val history = History<PageStroke>()
     private var nextZ = 0L
 
     /** Strokes erased since the eraser touched down. They are saved, and undone, as one action. */
     private val erased = ArrayList<PageStroke>()
 
-    var onHistoryChange: ((canUndo: Boolean, canRedo: Boolean) -> Unit)? = null
+    val canUndo get() = history.canUndo
+    val canRedo get() = history.canRedo
+    var onHistoryChange: (() -> Unit)? = null
 
     fun load(strokes: List<PageStroke>) {
         document.apply(Edit(added = strokes))
@@ -82,6 +83,6 @@ class PageEditor(private val save: (Edit<PageStroke>) -> Unit) {
     }
 
     private fun reportHistory() {
-        onHistoryChange?.invoke(history.canUndo, history.canRedo)
+        onHistoryChange?.invoke()
     }
 }
