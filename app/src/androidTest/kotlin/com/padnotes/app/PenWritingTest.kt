@@ -85,6 +85,7 @@ class PenWritingTest {
     private fun waitForStrokes(count: Int) = compose.waitUntil(5_000) { editor.document.strokes.size == count }
 
     private fun screenshot(name: String): Bitmap {
+        compose.waitForIdle() // Compose only updates the toolbar and dialogs when the test lets it.
         SystemClock.sleep(300)
         val shot = InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
             .copy(Bitmap.Config.ARGB_8888, false)
@@ -151,6 +152,19 @@ class PenWritingTest {
         assertTrue(screenshot("5-palm").darkest(midX + 75, midY + 200) > 0.9f)
     }
 
+    /** Moves two fingers, 200 px apart around the centre, away from each other by [by] pixels each. */
+    private fun pinchOpen(by: Float) {
+        val down1 = MotionEvent.ACTION_POINTER_DOWN or (1 shl MotionEvent.ACTION_POINTER_INDEX_SHIFT)
+        val up1 = MotionEvent.ACTION_POINTER_UP or (1 shl MotionEvent.ACTION_POINTER_INDEX_SHIFT)
+        fun left(d: Float) = finger(0, midX - 100 - d, midY)
+        fun right(d: Float) = finger(1, midX + 100 + d, midY)
+        send(MotionEvent.ACTION_DOWN, left(0f))
+        send(down1, left(0f), right(0f))
+        for (i in 1..30) send(MotionEvent.ACTION_MOVE, left(by * i / 30), right(by * i / 30))
+        send(up1, left(by), right(by))
+        send(MotionEvent.ACTION_UP, left(by))
+    }
+
     @Test
     fun pinchZoomsAndInkFollows() {
         drawLine(midX - 100, midX + 100, midY)
@@ -158,16 +172,10 @@ class PenWritingTest {
         SystemClock.sleep(400)
         val lineY = viewport.toPageY(midY)
         val before = viewport.scale
-        val down1 = MotionEvent.ACTION_POINTER_DOWN or (1 shl MotionEvent.ACTION_POINTER_INDEX_SHIFT)
-        val up1 = MotionEvent.ACTION_POINTER_UP or (1 shl MotionEvent.ACTION_POINTER_INDEX_SHIFT)
-        send(MotionEvent.ACTION_DOWN, finger(0, midX - 100, midY))
-        send(down1, finger(0, midX - 100, midY), finger(1, midX + 100, midY))
-        for (i in 1..30) {
-            send(MotionEvent.ACTION_MOVE, finger(0, midX - 100 - i * 4, midY), finger(1, midX + 100 + i * 4, midY))
-        }
-        send(up1, finger(0, midX - 220, midY), finger(1, midX + 220, midY))
-        send(MotionEvent.ACTION_UP, finger(0, midX - 220, midY))
+        pinchOpen(120f)
         assertTrue("scale ${viewport.scale} from $before", viewport.scale > before * 1.5f)
+        compose.waitForIdle()
+        compose.onNodeWithText("100%").assertDoesNotExist()
         assertEquals("fingers must not draw", 1, editor.document.strokes.size)
         assertTrue(screenshot("6-zoomed").darkest(midX, viewport.toViewY(lineY)) < 0.3f)
     }
@@ -175,15 +183,14 @@ class PenWritingTest {
     @Test
     fun wetInkIsHiddenUnderTheToolbar() {
         // Zoomed in, the page reaches under the toolbar, so a line can run below it.
-        compose.runOnUiThread {
-            val limits = editor.position.limits!!
-            editor.position.viewport = limits.zoom(viewport, 3f, midX, midY)
-        }
-        compose.onNodeWithContentDescription("Thick").performClick()
+        pinchOpen(200f)
+        assertTrue("page must reach the left edge", viewport.offsetX < 0f)
         val toolbarX = 40 * surface.resources.displayMetrics.density
         val plain = screenshot("7-toolbar-before").darkest(toolbarX, midY)
         drawLine(midX, 5f, midY, lift = false)
-        val wet = screenshot("8-toolbar-wet").darkest(toolbarX, midY)
+        val shot = screenshot("8-toolbar-wet")
+        val wet = shot.darkest(toolbarX, midY)
+        assertTrue("line must be visible beside the toolbar", shot.darkest(midX - 100, midY) < 0.3f)
         send(MotionEvent.ACTION_UP, pen(5f, midY))
         assertEquals(plain, wet, 0.05f)
     }
@@ -222,6 +229,8 @@ class PenWritingTest {
         assertEquals(1, editor.document.strokes.size)
         compose.onNodeWithText("Clear page").performClick()
         compose.onNodeWithText("Clear page now").performClick()
+        compose.waitForIdle()
+        SystemClock.sleep(500) // The dialog fades out.
         assertEquals(0, editor.document.strokes.size)
         assertTrue(screenshot("12-cleared").darkest(midX, midY) > 0.9f)
     }
