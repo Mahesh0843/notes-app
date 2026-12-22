@@ -128,6 +128,8 @@ class EditorViewModel @Inject constructor(
         loading?.cancel()
         editor?.deselect()
         releaseButtons()
+        // Otherwise this page would show for a moment when the next notebook is opened.
+        _state.value = EditorState()
     }
 
     /** With the times of the pages, for their pictures. */
