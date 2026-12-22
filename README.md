@@ -3,7 +3,8 @@
 A handwriting notes app for the Xiaomi Pad 7 and Xiaomi Focus Pen.
 Design and milestones: [docs/PLAN.md](docs/PLAN.md). Build prompts: [docs/PROMPT.md](docs/PROMPT.md).
 
-**Status: milestone 0.** The app has a pen diagnostics screen. It does not take notes yet.
+**Status: milestone 1.** One test page with pen, highlighter, palm rejection and zoom, plus the pen
+diagnostics screen. **Pages are not saved yet:** closing the app erases them.
 
 ## Get the APK
 
@@ -36,9 +37,28 @@ app to install unknown apps when asked.
    ```
 
 Each GitHub build is signed with a new temporary key. If Android says the app conflicts with an existing
-package, uninstall PadNotes first. Nothing is stored yet, so nothing is lost.
+package, uninstall PadNotes first. Pages are not saved yet, so nothing is lost.
 
-## Pen test checklist
+## Writing checklist (milestone 1)
+
+Open PadNotes and tap **Open test page**.
+
+1. Write half a page normally with your palm resting on the glass. Look for stray marks, gaps in lines,
+   and the page shifting under your hand.
+2. Watch the moment the pen lifts. The line should not flicker, jump or change thickness.
+3. Write quickly, dot some i's and cross some t's. Every short stroke should appear.
+4. Compare the lag behind the pen tip with Mi Canvas. Filming both at 240 fps gives the best answer.
+5. Press lightly, then hard. See the note on pressure below.
+6. Highlight over your writing, crossing your own highlight. It should not get darker where it crosses.
+7. Pinch to zoom in, write small, zoom out. Ink should be sharp shortly after each pinch.
+8. Move the page with one finger right after writing. Touches within 0.3 s of the pen are taken for a palm.
+9. Zoom in and draw a line under the toolbar and off the edge of the paper. No ink should show there.
+10. Rotate the tablet. The page and ink should stay.
+
+The standard pen only gets wider in the top fifth of the pressure range. A pressure setting comes in
+milestone 4; say if you want it sooner.
+
+## Pen diagnostics checklist (milestone 0)
 
 Connect the Focus Pen, open PadNotes, tap **Open pen diagnostics**, then **Clear**.
 
@@ -64,5 +84,13 @@ screen is open, the keys you press appear in the report, so do not type anything
 ./gradlew lintDebug testDebugUnitTest
 ```
 
-UI tests save screenshots to `app/build/screenshots`. They use synthetic pen events, so they check that
-readings are displayed correctly, not how the real pen behaves.
+These draw real ink strokes on your computer (Linux x86-64 only, where the ink library has a desktop build)
+and save screenshots to `app/build/screenshots`.
+
+```bash
+./gradlew tabletDebugAndroidTest
+```
+
+This writes on an emulated tablet and needs hardware virtualisation. GitHub runs it on every push and
+keeps the screenshots in the `pen-tests` artifact. All tests use synthetic pen events, so they check that
+ink is drawn and kept, not how the real pen feels.

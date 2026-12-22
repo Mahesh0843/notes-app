@@ -167,8 +167,12 @@ Focus Pen → MotionEvent (with historical points)
 ```
 
 - **Wet layer:** only the stroke being drawn. Exactly one on screen.
-- **Dry layer:** finished strokes, cached in a bitmap and redrawn only when content or zoom settles.
-  During a pinch the cached bitmap is scaled, then re-rendered sharply when the pinch ends.
+- **Dry layer:** finished strokes, cached in a GPU image a quarter larger than the view on each side.
+  During a pinch the image is scaled, then re-rendered sharply when the pinch ends. It is also redrawn when
+  a move leaves its area. New strokes are drawn on top and folded in when the pen rests for a second.
+- **Mask:** the wet layer is above everything, so it is masked at the toolbar and outside the paper.
+- **Palm rule:** a finger that lands while the pen is down, or within 300 ms of it touching or hovering,
+  is ignored until lifted. If a palm moved the page just before the pen landed, that move is undone.
 - **Culling:** skip strokes whose bounds are outside the viewport.
 - **Coordinates:** stored in page units, never screen pixels, so zoom and rotation lose nothing.
 - **Cancelled strokes:** `ACTION_CANCEL` or `FLAG_CANCELED` removes the wet stroke and saves nothing.
@@ -209,12 +213,18 @@ Each one ends with something you can install and try. Do not start one until the
 | **1** | One page: pen, highlighter, palm rejection, zoom | You write half a page with your palm resting and get no stray marks, gaps or flicker |
 | **2** | Saving, stroke eraser, undo/redo | Force-stopping the app right after writing keeps the finished strokes |
 | **3** | Library, notebooks, pages, templates, trash | 50 notebooks scroll smoothly; a deleted notebook can be restored |
-| **4** | Lasso, pen button mapping, pressure setting | Selections move and undo correctly; buttons do what milestone 0 showed is possible |
+| **4** | Lasso, pen button mapping, pressure setting, optional finger drawing | Selections move and undo correctly; buttons do what milestone 0 showed is possible |
 | **5** | PDF import, annotation and export | A 100-page PDF opens without running out of memory; exported ink lines up in another reader |
 | **6** | Handwriting search | Works in airplane mode after the model download |
 | **7** | Backup, restore, accessibility, polish | A backup restored on a clean install matches the original |
 
 Milestones 0–2 decide whether the app is worth using. Milestones 0–3 are already a usable notebook.
+
+**Open from milestone 0:** no pen report from the real tablet has been recorded yet. Milestone 1 does not
+depend on it, but button mapping and the pressure setting in milestone 4 do.
+
+**Found in milestone 1:** the ink library's standard pen (1.0.0) widens only above 80% pressure. A pen that
+follows the whole range needs a custom brush, which is still an experimental part of that library.
 
 ## 7. Performance targets
 
