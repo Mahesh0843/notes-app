@@ -1,0 +1,262 @@
+package com.padnotes.app.ui.paint
+
+import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color as AndroidColor
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.graphics.createBitmap
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.padnotes.app.R
+import com.padnotes.app.paint.Layer
+import com.padnotes.app.paint.PaintBrush
+import com.padnotes.app.paint.PaintSurfaceView
+import com.padnotes.app.paint.Painter
+import com.padnotes.app.paint.StrokeStyle
+import com.padnotes.app.ui.common.ShowNotice
+import kotlin.math.sin
+import kotlin.random.Random
+
+/** What both ways of painting have in common: opening, closing, messages and sharing. */
+@Composable
+internal fun PaintFrame(viewModel: PaintViewModel, id: String, onBack: () -> Unit, content: @Composable (OpenPainting, leave: () -> Unit) -> Unit) {
+    val open by viewModel.open.collectAsStateWithLifecycle()
+    val notice by viewModel.notice.collectAsStateWithLifecycle()
+    val share by viewModel.share.collectAsStateWithLifecycle()
+    val exporting by viewModel.exporting.collectAsStateWithLifecycle()
+    val snackbars = remember { SnackbarHostState() }
+    val context = LocalContext.current
+
+    DisposableEffect(id) {
+        viewModel.open(id)
+        onDispose { viewModel.close() }
+    }
+    LaunchedEffect(share) {
+        val offer = share ?: return@LaunchedEffect
+        viewModel.share.value = null
+        val send = Intent(Intent.ACTION_SEND).setType(offer.type).putExtra(Intent.EXTRA_STREAM, offer.uri)
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        context.startActivity(Intent.createChooser(send, null))
+    }
+    ShowNotice(notice, snackbars) { viewModel.notice.value = null }
+    BackHandler(onBack = onBack)
+    Box(Modifier.fillMaxSize()) {
+        open?.takeIf { it.id == id }?.let { painting ->
+            key(painting) {
+                content(painting, onBack)
+                val state by painting.session.state.collectAsStateWithLifecycle()
+                if (state.busy || exporting) Working(Modifier.align(Alignment.TopCenter))
+            }
+        }
+        SnackbarHost(snackbars, Modifier.align(Alignment.BottomCenter))
+    }
+}
+
+@Composable
+private fun Working(modifier: Modifier) {
+    val description = stringResource(R.string.working)
+    LinearProgressIndicator(modifier.fillMaxWidth().semantics { contentDescription = description })
+}
+
+@Composable
+internal fun PaintCanvas(
+    viewModel: PaintViewModel,
+    painting: OpenPainting,
+    playful: Boolean,
+    modifier: Modifier = Modifier,
+    onView: (PaintSurfaceView) -> Unit = {},
+    onPaint: () -> Unit = {},
+) {
+    val state by painting.session.state.collectAsStateWithLifecycle()
+    val tools by viewModel.tools.collectAsStateWithLifecycle()
+    val description = stringResource(R.string.painting_description)
+    var view by remember { mutableStateOf<PaintSurfaceView?>(null) }
+    val painted by rememberUpdatedState(onPaint)
+    LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { view?.finishPainting() }
+    AndroidView(
+        factory = { context ->
+            val actions = object : PaintSurfaceView.Actions {
+                override fun fill(x: Int, y: Int) = viewModel.fill(x, y)
+                override fun pick(color: Int) = viewModel.setColor(color)
+                override fun onPaint(height: Float) {
+                    viewModel.onPaint(height, playful)
+                    painted()
+                }
+                override fun onRefused() = viewModel.refuse()
+            }
+            PaintSurfaceView(
+                context, painting.session, playful, { viewModel.tools.value }, { viewModel.settings.value }, actions,
+            ).also {
+                view = it
+                onView(it)
+            }
+        },
+        modifier = modifier.clipToBounds().semantics { contentDescription = description },
+    )
+    // The view reads both by itself, but has to be told when to draw again.
+    LaunchedEffect(state.picture, tools.symmetry) { view?.invalidate() }
+}
+
+/** One of several things to choose from, with a ring around the chosen one. */
+@Composable
+internal fun Pick(label: String, selected: Boolean, onClick: () -> Unit, size: Dp = 48.dp, content: @Composable () -> Unit) {
+    val ring = if (selected) MaterialTheme.colorScheme.primary else Color.Transparent
+    val fill = if (selected) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent
+    Box(
+        Modifier.size(size).clip(RoundedCornerShape(14.dp)).background(fill)
+            .selectable(selected, role = Role.RadioButton, onClick = onClick)
+            .semantics { contentDescription = label }
+            .border(2.dp, ring, RoundedCornerShape(14.dp)),
+        contentAlignment = Alignment.Center,
+    ) { content() }
+}
+
+@Composable
+internal fun Swatch(color: Int, size: Dp, selected: Boolean = false, onClick: (() -> Unit)? = null) {
+    val label = stringResource(R.string.color) + " #%06X".format(java.util.Locale.ROOT, color and 0xFFFFFF)
+    Box(
+        Modifier.size(size + 8.dp).clip(CircleShape)
+            .then(if (onClick != null) Modifier.selectable(selected, role = Role.RadioButton, onClick = onClick).semantics { contentDescription = label } else Modifier)
+            .border(3.dp, if (selected) MaterialTheme.colorScheme.primary else Color.Transparent, CircleShape)
+            .padding(4.dp)
+            .background(Color(color), CircleShape)
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape),
+    )
+}
+
+/** Hue on a strip, strength and brightness in a square, and a palette. */
+@Composable
+internal fun ColorPicker(color: Int, recent: List<Int>, onColor: (Int) -> Unit) {
+    // Kept here, as grey and black do not remember their hue.
+    var hsv by remember { mutableStateOf(hsvOf(color)) }
+    if (AndroidColor.HSVToColor(hsv) != color) hsv = hsvOf(color)
+    val current by rememberUpdatedState(onColor)
+    fun set(hue: Float = hsv[0], strength: Float = hsv[1], light: Float = hsv[2]) {
+        hsv = floatArrayOf(hue, strength, light)
+        current(AndroidColor.HSVToColor(hsv))
+    }
+    val pure = Color(AndroidColor.HSVToColor(floatArrayOf(hsv[0], 1f, 1f)))
+    val hueLabel = stringResource(R.string.hue)
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Canvas(
+            Modifier.fillMaxWidth().height(150.dp).clip(RoundedCornerShape(12.dp)).pointerInput(Unit) {
+                followFinger { at, size -> set(strength = at.x / size.width, light = 1 - at.y / size.height) }
+            },
+        ) {
+            drawRect(Brush.horizontalGradient(listOf(Color.White, pure)))
+            drawRect(Brush.verticalGradient(listOf(Color.Transparent, Color.Black)))
+            val at = Offset(hsv[1] * size.width, (1 - hsv[2]) * size.height)
+            drawCircle(Color.Black, 11.dp.toPx(), at, style = Stroke(1.dp.toPx()))
+            drawCircle(Color.White, 10.dp.toPx(), at, style = Stroke(2.dp.toPx()))
+        }
+        Canvas(
+            Modifier.fillMaxWidth().height(32.dp).clip(CircleShape).semantics { contentDescription = hueLabel }.pointerInput(Unit) {
+                followFinger { at, size -> set(hue = (at.x / size.width * 360).coerceAtMost(359.9f)) }
+            },
+        ) {
+            drawRect(Brush.horizontalGradient(List(13) { Color(AndroidColor.HSVToColor(floatArrayOf(it * 30f % 360, 1f, 1f))) }))
+            drawCircle(Color.White, size.height / 2 - 3.dp.toPx(), Offset(hsv[0] / 360 * size.width, size.height / 2), style = Stroke(3.dp.toPx()))
+        }
+        FlowRow { (recent + PALETTE).distinct().forEach { Swatch(it, 28.dp, it == color) { onColor(it) } } }
+    }
+}
+
+private fun hsvOf(color: Int) = FloatArray(3).also { AndroidColor.colorToHSV(color, it) }
+
+private suspend fun androidx.compose.ui.input.pointer.PointerInputScope.followFinger(action: (Offset, IntSize) -> Unit) = awaitEachGesture {
+    fun at(p: Offset) = action(Offset(p.x.coerceIn(0f, size.width.toFloat()), p.y.coerceIn(0f, size.height.toFloat())), size)
+    val down = awaitFirstDown()
+    down.consume()
+    at(down.position)
+    while (true) {
+        val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
+        if (!change.pressed) break
+        change.consume()
+        at(change.position)
+    }
+}
+
+private val PALETTE = listOf(
+    0xFF1C1B1A, 0xFF7A7672, 0xFFFFFFFF, 0xFFE8505B, 0xFFFF8A3D, 0xFFFFD166, 0xFF3BB273, 0xFF00A8B5, 0xFF1E6FD9, 0xFF6C4AB6, 0xFFE056A0,
+    0xFF8D5A34, 0xFFF2C9A1, 0xFFB5E2C4, 0xFFBFDDF5, 0xFFF9C6D9,
+).map { it.toInt() }
+
+/** Paints a short stroke with the real brush. */
+internal fun brushSample(brush: PaintBrush, color: Int): Bitmap {
+    val painter = Painter(Random(3))
+    val size = minOf(brush.size, 34f).let { if (brush == PaintBrush.STICKER) 60f else it }
+    painter.start(0, StrokeStyle(brush, color, size), Layer(1), 24f, 44f, 0.1f)
+    for (i in 1..24) {
+        val t = i / 24f
+        painter.move(0, 24 + 192 * t, 44 + 14 * sin(t * 6.28f), sin(t * 3.14f))
+    }
+    painter.finish(0)
+    val image = createBitmap(240, 88)
+    painter.result(com.padnotes.app.paint.Tiles.EMPTY).draw(Canvas(image), null)
+    return image
+}
+
+@Composable
+internal fun Panel(modifier: Modifier = Modifier, content: @Composable () -> Unit) = Surface(
+    modifier,
+    shape = RoundedCornerShape(20.dp),
+    color = MaterialTheme.colorScheme.surface,
+    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+    shadowElevation = 4.dp,
+    content = content,
+)
+
+internal fun Bitmap.forCompose() = asImageBitmap()

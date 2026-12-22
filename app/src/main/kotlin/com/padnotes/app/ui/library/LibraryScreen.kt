@@ -23,6 +23,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -50,6 +51,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.padnotes.app.BuildConfig
 import com.padnotes.app.R
 import com.padnotes.app.data.NotebookSummary
+import com.padnotes.app.paint.PaintingKind
 import com.padnotes.app.ui.common.ChoiceDialog
 import com.padnotes.app.ui.common.ConfirmDialog
 import com.padnotes.app.ui.common.Menu
@@ -72,7 +74,13 @@ private sealed interface Ask {
 }
 
 @Composable
-fun LibraryScreen(viewModel: LibraryViewModel, onOpen: (String) -> Unit, onOpenDiagnostics: () -> Unit, onOpenSettings: () -> Unit) {
+fun LibraryScreen(
+    viewModel: LibraryViewModel,
+    onOpen: (String) -> Unit,
+    onOpenDiagnostics: () -> Unit,
+    onOpenSettings: () -> Unit,
+    onOpenPaintings: (PaintingKind) -> Unit,
+) {
     val content by viewModel.content.collectAsStateWithLifecycle()
     val chosen by viewModel.section.collectAsStateWithLifecycle()
     val notice by viewModel.notice.collectAsStateWithLifecycle()
@@ -97,7 +105,7 @@ fun LibraryScreen(viewModel: LibraryViewModel, onOpen: (String) -> Unit, onOpenD
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val wide = maxWidth >= 600.dp
             Row(Modifier.fillMaxSize()) {
-                if (wide) Sidebar(sections, section, select, { ask = Ask.NewFolder }, onOpenDiagnostics, onOpenSettings)
+                if (wide) Sidebar(sections, section, select, { ask = Ask.NewFolder }, onOpenDiagnostics, onOpenSettings, onOpenPaintings)
                 Column(Modifier.weight(1f).padding(horizontal = 16.dp)) {
                     Header(
                         title = sections.firstOrNull { it.first == section }?.second.orEmpty(),
@@ -114,7 +122,7 @@ fun LibraryScreen(viewModel: LibraryViewModel, onOpen: (String) -> Unit, onOpenD
                             TextButton(onClick = { ask = Ask.EmptyTrash }) { Text(stringResource(R.string.empty_trash)) }
                         }
                     }
-                    if (!wide) NarrowSections(sections, section, select, { ask = Ask.NewFolder }, onOpenSettings)
+                    if (!wide) NarrowSections(sections, section, select, { ask = Ask.NewFolder }, onOpenSettings, onOpenPaintings)
                     if (library != null) Shelf(viewModel, library, section, onOpen) { ask = it }
                 }
             }
@@ -132,6 +140,7 @@ private fun Sidebar(
     onNewFolder: () -> Unit,
     onOpenDiagnostics: () -> Unit,
     onOpenSettings: () -> Unit,
+    onOpenPaintings: (PaintingKind) -> Unit,
 ) = Column(Modifier.width(240.dp).padding(12.dp)) {
     Text(
         stringResource(R.string.app_name),
@@ -148,6 +157,9 @@ private fun Sidebar(
         }
         TextButton(onClick = onNewFolder) { Text(stringResource(R.string.new_folder)) }
     }
+    PaintingKind.entries.forEach { kind ->
+        FilledTonalButton(onClick = { onOpenPaintings(kind) }, Modifier.fillMaxWidth()) { Text(paintLabel(kind)) }
+    }
     TextButton(onClick = onOpenSettings) { Text(stringResource(R.string.settings)) }
     TextButton(onClick = onOpenDiagnostics) { Text(stringResource(R.string.open_diagnostics)) }
     Text(
@@ -155,6 +167,12 @@ private fun Sidebar(
         Modifier.padding(horizontal = 12.dp),
         style = MaterialTheme.typography.bodySmall,
     )
+}
+
+@Composable
+private fun paintLabel(kind: PaintingKind) = when (kind) {
+    PaintingKind.STUDIO -> "🖌️ " + stringResource(R.string.art_studio)
+    PaintingKind.PLAY -> "🦄 " + stringResource(R.string.play)
 }
 
 /** For a split screen, where a sidebar would leave too little room. */
@@ -165,11 +183,13 @@ private fun NarrowSections(
     onSelect: (Section) -> Unit,
     onNewFolder: () -> Unit,
     onOpenSettings: () -> Unit,
+    onOpenPaintings: (PaintingKind) -> Unit,
 ) = LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
     items(sections) { (section, name) ->
         FilterChip(section == selected, onClick = { onSelect(section) }, label = { Text(name) })
     }
     item { TextButton(onClick = onNewFolder) { Text(stringResource(R.string.new_folder)) } }
+    items(PaintingKind.entries) { kind -> TextButton(onClick = { onOpenPaintings(kind) }) { Text(paintLabel(kind)) } }
     item { TextButton(onClick = onOpenSettings) { Text(stringResource(R.string.settings)) } }
 }
 

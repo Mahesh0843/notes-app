@@ -181,6 +181,20 @@ Focus Pen → MotionEvent (with historical points)
 - **Coordinates:** stored in page units, never screen pixels, so zoom and rotation lose nothing.
 - **Cancelled strokes:** `ACTION_CANCEL` or `FLAG_CANCELED` removes the wet stroke and saves nothing.
 
+### Painting
+
+The art studio and Play share one engine in `paint/`. It is separate from note ink: notes are strokes that can be
+selected and recoloured, paintings are pixels on layers.
+
+- **Layers** are 2304 × 1536 pixels in tiles of 256. A tile never changes once it is part of a picture. So undo is a
+  list of earlier pictures that costs only the tiles that were painted, and saving can run in the background.
+- **Brushes** are data (`PaintBrush`): a tip, spacing, scatter, grain and where the colour comes from. `Painter` puts
+  marks into a buffer, which is mixed into the layer when the pen lifts. The preview uses the same steps.
+- **Files**: a folder for each painting with one PNG for every layer, a description, a preview and time-lapse frames.
+  Changed layers get new files and the description is replaced last, so a crash never leaves a mixture.
+- **Time-lapse**: a small picture after each step, at most 400. When there are more, every second one is dropped.
+- Paint is drawn by a normal view, not by the low-latency layer that notes use, as that one cannot draw these brushes.
+
 ### Data model
 
 ```

@@ -1,0 +1,169 @@
+package com.padnotes.app.ui
+
+import android.graphics.Bitmap
+import android.graphics.Color
+import android.os.SystemClock
+import android.view.MotionEvent
+import android.view.View
+import android.view.ViewGroup
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.isDialog
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.lifecycle.ViewModelProvider
+import com.padnotes.app.MainActivity
+import com.padnotes.app.R
+import com.padnotes.app.paint.PaintBrush
+import com.padnotes.app.paint.PaintSurfaceView
+import com.padnotes.app.paint.PaintTool
+import com.padnotes.app.paint.Picture
+import com.padnotes.app.paint.Symmetry
+import com.padnotes.app.ui.paint.PaintViewModel
+import java.io.File
+import kotlin.math.cos
+import kotlin.math.sin
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(qualifiers = "w1280dp-h800dp-land-mdpi")
+class PaintUiTest {
+    @get:Rule
+    val compose = createAndroidComposeRule<MainActivity>()
+
+    private val viewModel get() = ViewModelProvider(compose.activity)[PaintViewModel::class.java]
+    private val picture: Picture get() = viewModel.open.value!!.session.picture
+
+    private fun capture(name: String) {
+        compose.waitForIdle()
+        File("build/screenshots").mkdirs()
+        val image = compose.onRoot().captureToImage().asAndroidBitmap()
+        File("build/screenshots/$name.png").outputStream().use { image.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
+
+    private fun find(view: View): PaintSurfaceView? = when (view) {
+        is PaintSurfaceView -> view
+        is ViewGroup -> (0 until view.childCount).firstNotNullOfOrNull { find(view.getChildAt(it)) }
+        else -> null
+    }
+
+    private fun surface(): PaintSurfaceView {
+        compose.waitUntil(10_000) { find(compose.activity.window.decorView)?.viewport != null }
+        return find(compose.activity.window.decorView)!!
+    }
+
+    /** Points are in the painting, from 0 to 1. */
+    private fun stroke(tool: Int, vararg points: Pair<Float, Float>) {
+        val view = surface()
+        val start = SystemClock.uptimeMillis()
+        compose.runOnUiThread {
+            val v = view.viewport!!
+            points.forEachIndexed { i, (x, y) ->
+                send(view, start, if (i == 0) MotionEvent.ACTION_DOWN else MotionEvent.ACTION_MOVE, tool, v.toViewX(x * 2_304), v.toViewY(y * 1_536))
+            }
+            val (x, y) = points.last()
+            send(view, start, MotionEvent.ACTION_UP, tool, v.toViewX(x * 2_304), v.toViewY(y * 1_536))
+        }
+        compose.waitForIdle()
+    }
+
+    private fun send(view: View, start: Long, action: Int, tool: Int, x: Float, y: Float) {
+        val properties = MotionEvent.PointerProperties().apply { id = 0; toolType = tool }
+        val coords = MotionEvent.PointerCoords().apply { this.x = x; this.y = y; pressure = 0.8f }
+        val event = MotionEvent.obtain(start, SystemClock.uptimeMillis(), action, 1, arrayOf(properties), arrayOf(coords), 0, 0, 1f, 1f, 0, 0, 0, 0)
+        view.dispatchTouchEvent(event)
+        event.recycle()
+    }
+
+    private fun spiral(x: Float, y: Float, r: Float) =
+        Array(60) { i -> Pair(x + r * i / 60 * cos(i / 5f) * 0.67f, y + r * i / 60 * sin(i / 5f)) }
+
+    private fun awaitIdle() = compose.waitUntil(20_000) { viewModel.open.value?.session?.busy == false }
+
+    @Test
+    fun `painting in the studio`() {
+        compose.onNodeWithText("🖌️ Art studio").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("Nothing painted here yet.").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("New painting").performClick()
+        surface()
+        val before = picture
+        stroke(MotionEvent.TOOL_TYPE_FINGER, 0.2f to 0.2f, 0.4f to 0.4f)
+        assertEquals(before, picture) // A finger does not paint unless that is switched on.
+        stroke(MotionEvent.TOOL_TYPE_STYLUS, 0.2f to 0.2f, 0.4f to 0.4f)
+        assertNotEquals(before, picture)
+        compose.onNodeWithContentDescription("Undo").performClick()
+        assertTrue(picture.active.tiles.isEmpty)
+        viewModel.changeTools { withBrush(PaintBrush.OIL).copy(color = 0xFF1E6FD9.toInt(), symmetry = Symmetry.KALEIDOSCOPE) }
+        stroke(MotionEvent.TOOL_TYPE_STYLUS, *spiral(0.62f, 0.4f, 0.25f))
+        compose.onNodeWithContentDescription("Layers").performClick()
+        compose.onNodeWithContentDescription("Add layer").performClick()
+        viewModel.changeTools { withBrush(PaintBrush.RAINBOW_NEON) }
+        stroke(MotionEvent.TOOL_TYPE_STYLUS, *spiral(0.5f, 0.75f, 0.2f))
+        assertEquals(2, picture.layers.size)
+        Thread.sleep(500)
+        capture("studio-layers")
+        compose.onNodeWithContentDescription("Brush").performClick()
+        compose.waitForIdle()
+        Thread.sleep(500)
+        capture("studio")
+        compose.onNodeWithContentDescription("Colour").performClick()
+        capture("studio-color")
+        compose.onNodeWithContentDescription("More").performClick()
+        compose.onNodeWithText("Effects").performClick()
+        compose.onNodeWithText("Negative").performClick()
+        awaitIdle()
+        compose.onNodeWithText("Back").performClick()
+        compose.waitUntil(10_000) { viewModel.unsaved.value.isEmpty() }
+        capture("paintings")
+    }
+
+    @Test
+    fun `playing with a colouring page`() {
+        compose.onNodeWithText("🦄 Play").performClick()
+        compose.onNodeWithText("New painting").performClick()
+        compose.waitForIdle()
+        Thread.sleep(1_500)
+        val dialog = compose.onNode(isDialog()).captureToImage().asAndroidBitmap()
+        File("build/screenshots/play-start.png").outputStream().use { dialog.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        compose.onNodeWithText("Cat").performScrollTo().performClick()
+        surface()
+        compose.onNodeWithContentDescription("Fill").performScrollTo().performClick()
+        viewModel.setColor(0xFFFF8A00.toInt())
+        stroke(MotionEvent.TOOL_TYPE_FINGER, 0.5f to 0.25f)
+        awaitIdle()
+        assertEquals(0xFFFF8A00.toInt(), picture.toBitmap().getPixel(2_304 / 2, 1_536 / 4))
+        assertEquals(PaintTool.FILL, viewModel.tools.value.tool)
+        compose.onNodeWithContentDescription("Rainbow").performScrollTo().performClick()
+        stroke(MotionEvent.TOOL_TYPE_FINGER, *spiral(0.2f, 0.4f, 0.25f)) // Fingers paint here
+        compose.onNodeWithContentDescription("Sticker").performScrollTo().performClick()
+        stroke(MotionEvent.TOOL_TYPE_FINGER, 0.85f to 0.3f)
+        compose.onNodeWithContentDescription("Give me an idea").performClick()
+        capture("play")
+        compose.mainClock.autoAdvance = false
+        compose.onNodeWithContentDescription("Ta-da!").performClick()
+        compose.mainClock.advanceTimeByFrame() // The click arrives with the next frame.
+        compose.waitForIdle()
+        compose.mainClock.advanceTimeBy(1_500)
+        val praise = compose.activity.resources.getStringArray(R.array.praise)
+        assertTrue(praise.any { compose.onAllNodesWithText(it).fetchSemanticsNodes().isNotEmpty() })
+        capture("play-party")
+        compose.mainClock.autoAdvance = true
+        compose.onNodeWithContentDescription("Wipe clean").performClick()
+        assertTrue(picture.active.tiles.isEmpty)
+        assertEquals(Color.WHITE, picture.toBitmap().getPixel(2_304 / 2, 1_536 / 4))
+    }
+}

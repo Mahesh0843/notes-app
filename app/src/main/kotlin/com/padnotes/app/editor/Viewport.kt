@@ -20,9 +20,19 @@ data class Viewport(val scale: Float, val offsetX: Float, val offsetY: Float) {
  * The limits within which a page can be moved and zoomed in a view of the given pixel size.
  * [inset] is the space kept free at the sides, so that the page can be moved clear of the toolbar.
  */
-data class ViewportLimits(val viewWidth: Float, val viewHeight: Float, val inset: Float, val page: PageSize) {
+data class ViewportLimits(
+    val viewWidth: Float,
+    val viewHeight: Float,
+    val inset: Float,
+    val page: PageSize,
+    /** Whether the page fits when all of it is visible, not just its width. */
+    val whole: Boolean = false,
+) {
     /** Page width fills the space between the insets. This is what the UI calls 100%. */
-    val fitScale: Float = ((viewWidth - 2 * inset).coerceAtLeast(viewWidth / 4) / page.width)
+    val fitScale: Float = minOf(
+        (viewWidth - 2 * inset).coerceAtLeast(viewWidth / 4) / page.width,
+        if (whole) (viewHeight - 2 * inset).coerceAtLeast(viewHeight / 4) / page.height else Float.MAX_VALUE,
+    )
     private val minScale = minOf(fitScale, viewHeight / page.height)
     private val maxScale = fitScale * MAX_ZOOM
 

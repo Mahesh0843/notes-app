@@ -1,6 +1,8 @@
 package com.padnotes.app.data
 
 import android.content.Context
+import com.padnotes.app.paint.Gallery
+import com.padnotes.app.paint.PaintingStore
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -47,4 +49,12 @@ object DataModule {
     @Singleton
     fun thumbnails(@ApplicationContext context: Context, pages: PageRepository) =
         Thumbnails(pages, File(context.cacheDir, "thumbnails"))
+
+    @Provides
+    @Singleton
+    fun paintings(@ApplicationContext context: Context) =
+        PaintingStore(File(context.filesDir, "paintings"), CoroutineScope(SupervisorJob()), Dispatchers.IO)
+
+    @Provides
+    fun gallery(@ApplicationContext context: Context) = Gallery(context)
 }

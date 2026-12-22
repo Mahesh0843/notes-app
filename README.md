@@ -46,6 +46,26 @@ Actions secret named `DEBUG_KEYSTORE_BASE64`. Without it, every build gets a new
 warning. The secret is an Android debug keystore, encoded as base64. Never commit it: this repository is
 public, and anyone with the key could sign an app that replaces yours.
 
+## Painting checklist (0.6.0)
+
+**Art studio** (button at the bottom left of the home screen)
+
+1. Paint with the pen. Tap the brush button again to choose another of the 22 brushes. Fingers move and zoom.
+2. Choose *Symmetry* > *Kaleidoscope* and paint anything with *Rainbow neon*.
+3. Open *Layers*, add one, and try *Blend mode* and *Paint only over existing paint*.
+4. Try *Smudge*, *Fill* with a pattern, *Shape* > *Ellipse*, and *Steady hand* at 100%.
+5. *More*: add a photo, move it with the pen, turn and resize it with two fingers, then try *Effects*.
+6. *More* > *Save time-lapse video*, then look in Gallery.
+
+**Play** (for the child inside)
+
+1. Start a mandala, or choose *A photo to colour in*.
+2. Paint with several fingers at once and listen. The note button switches the sound off.
+3. Try the dice, the thought bubble, the butterfly and *Ta-da!*.
+
+The pen buttons work here as well. The button that holds the lasso in notebooks picks a colour here.
+Paintings are stored on the tablet only. **Uninstalling the app erases them**, so save finished ones to Gallery.
+
 ## Lasso, pressure and buttons checklist (milestone 4)
 
 1. Open a page written with an earlier version. It must look exactly as before.

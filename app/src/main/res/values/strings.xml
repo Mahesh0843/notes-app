@@ -134,4 +134,185 @@
     <string name="action_hold_lasso">Lasso while held</string>
     <string name="action_hold_highlighter">Highlight while held</string>
     <string name="action_switch_eraser">Switch between eraser and pen</string>
+    <string name="art_studio">Art studio</string>
+    <string name="play">Play</string>
+    <string name="studio_text">Layers, brushes, effects and time-lapse videos.</string>
+    <string name="play_text">No rules. Every finger paints, and it makes music.</string>
+    <string name="new_painting">New painting</string>
+    <string name="untitled_painting">Untitled painting</string>
+    <string name="no_paintings">Nothing painted here yet.</string>
+    <string name="play_what">What shall we paint?</string>
+    <string name="start_blank">White paper</string>
+    <string name="start_night">Night paper</string>
+    <string name="start_photo">A photo to colour in</string>
+    <string name="coloring_mandala">Mandala</string>
+    <string name="coloring_cat">Cat</string>
+    <string name="coloring_rocket">Rocket</string>
+    <string name="coloring_fish">Fish</string>
+    <string name="coloring_butterfly">Butterfly</string>
+    <string name="coloring_robot">Robot</string>
+    <string name="coloring_garden">Garden</string>
+    <string name="coloring_castle">Castle</string>
+    <string name="open_in_studio">Move to Art studio</string>
+    <string name="open_in_play">Move to Play</string>
+    <string name="duplicate">Duplicate</string>
+    <string name="copy_of">Copy of %1$s</string>
+    <string name="erase_painting_title">Delete “%1$s” forever?</string>
+    <string name="painting_description">Painting</string>
+    <string name="painting_failed">This painting could not be opened. It was not changed.</string>
+    <string name="hidden_layer">The active layer is hidden. Show it to paint on it.</string>
+    <string name="tool_brush">Brush</string>
+    <string name="tool_smudge">Smudge</string>
+    <string name="tool_fill">Fill</string>
+    <string name="tool_pick">Pick a colour</string>
+    <string name="tool_move">Move layer</string>
+    <string name="move_hint">Drag to move. Turn and resize with two fingers.</string>
+    <string name="color">Colour</string>
+    <string name="brush_size">Size</string>
+    <string name="opacity">Opacity</string>
+    <string name="steadiness">Steady hand</string>
+    <string name="symmetry">Symmetry</string>
+    <string name="symmetry_none">Off</string>
+    <string name="symmetry_mirror">Mirror</string>
+    <string name="symmetry_four">Four ways</string>
+    <string name="symmetry_spin">Pinwheel</string>
+    <string name="symmetry_kaleidoscope">Kaleidoscope</string>
+    <string name="symmetry_mandala">Mandala</string>
+    <string name="shape">Shape</string>
+    <string name="guide_free">Freehand</string>
+    <string name="guide_line">Straight line</string>
+    <string name="guide_rectangle">Rectangle</string>
+    <string name="guide_ellipse">Ellipse</string>
+    <string name="layers">Layers</string>
+    <string name="add_layer">Add layer</string>
+    <string name="layer_paint">Layer %1$d</string>
+    <string name="layer_lines">Lines</string>
+    <string name="layer_photo">Photo</string>
+    <string name="layer_show">Show %1$s</string>
+    <string name="layer_hide">Hide %1$s</string>
+    <string name="layer_up">Move up</string>
+    <string name="layer_down">Move down</string>
+    <string name="merge_down">Merge down</string>
+    <string name="clear_layer">Clear layer</string>
+    <string name="alpha_lock">Paint only over existing paint</string>
+    <string name="blend">Blend mode</string>
+    <string name="blend_normal">Normal</string>
+    <string name="blend_multiply">Multiply</string>
+    <string name="blend_screen">Screen</string>
+    <string name="blend_overlay">Overlay</string>
+    <string name="blend_add">Add (glow)</string>
+    <string name="blend_darken">Darken</string>
+    <string name="blend_lighten">Lighten</string>
+    <string name="blend_difference">Difference</string>
+    <string name="effects">Effects</string>
+    <string name="effects_text">Changes the active layer. You can undo it.</string>
+    <string name="effect_blur">Blur</string>
+    <string name="effect_glow">Glow</string>
+    <string name="effect_gray">Black and white</string>
+    <string name="effect_invert">Negative</string>
+    <string name="effect_color_shift">Swap colours</string>
+    <string name="effect_pixelate">Pixels</string>
+    <string name="effect_glitch">Glitch</string>
+    <string name="effect_comic">Comic</string>
+    <string name="effect_line_art">Line art</string>
+    <string name="effect_flip">Mirror</string>
+    <string name="import_photo">Add a photo</string>
+    <string name="paper_color">Paper colour</string>
+    <string name="paper_clear">Clear</string>
+    <string name="save_picture">Save picture to Gallery</string>
+    <string name="share_picture">Share picture</string>
+    <string name="save_timelapse">Save time-lapse video</string>
+    <string name="picture_saved">Saved in Gallery, folder PadNotes</string>
+    <string name="video_saved">Video saved in Gallery, folder PadNotes</string>
+    <string name="working">Working…</string>
+    <string name="brushes_real">Classic</string>
+    <string name="brushes_magic">Magic</string>
+    <string name="brush_pen">Pen</string>
+    <string name="brush_pencil">Pencil</string>
+    <string name="brush_marker">Marker</string>
+    <string name="brush_calligraphy">Calligraphy</string>
+    <string name="brush_crayon">Crayon</string>
+    <string name="brush_oil">Oil paint</string>
+    <string name="brush_watercolor">Watercolour</string>
+    <string name="brush_airbrush">Airbrush</string>
+    <string name="brush_spray">Spray</string>
+    <string name="brush_neon">Neon</string>
+    <string name="brush_rainbow">Rainbow</string>
+    <string name="brush_rainbow_neon">Rainbow neon</string>
+    <string name="brush_glitter">Glitter</string>
+    <string name="brush_stars">Stars</string>
+    <string name="brush_hearts">Hearts</string>
+    <string name="brush_bubbles">Bubbles</string>
+    <string name="brush_flowers">Flowers</string>
+    <string name="brush_leaves">Leaves</string>
+    <string name="brush_snow">Snowflakes</string>
+    <string name="brush_fur">Fur</string>
+    <string name="brush_pixels">Pixels</string>
+    <string name="brush_sticker">Sticker</string>
+    <string name="pattern_plain">Plain</string>
+    <string name="pattern_rainbow">Rainbow</string>
+    <string name="pattern_stripes">Stripes</string>
+    <string name="pattern_dots">Dots</string>
+    <string name="pattern_hearts">Hearts</string>
+    <string name="sticker_text">Your own words</string>
+    <string name="hue">Hue</string>
+    <string name="play_undo">Oops, undo</string>
+    <string name="play_redo">Redo</string>
+    <string name="play_surprise">Surprise me</string>
+    <string name="play_idea">Give me an idea</string>
+    <string name="play_sound_on">Sound is on</string>
+    <string name="play_sound_off">Sound is off</string>
+    <string name="play_clear">Wipe clean</string>
+    <string name="play_done">Ta-da!</string>
+    <string name="play_magic_mirror">Magic mirror</string>
+    <string name="size_small">Small</string>
+    <string name="size_medium">Medium</string>
+    <string name="size_large">Large</string>
+    <string name="idea">Paint %1$s %2$s %3$s!</string>
+    <string-array name="praise">
+        <item>Masterpiece!</item>
+        <item>The museum just called!</item>
+        <item>Your inner child is proud!</item>
+        <item>Wow. Just wow.</item>
+        <item>Hang it on the fridge!</item>
+        <item>Picasso is jealous!</item>
+        <item>10 out of 10 unicorns!</item>
+    </string-array>
+    <string-array name="idea_who">
+        <item>a sleepy dragon</item>
+        <item>a cat in a tie</item>
+        <item>your boss as a potato</item>
+        <item>a very tiny elephant</item>
+        <item>a robot grandma</item>
+        <item>a shark with braces</item>
+        <item>a ninja banana</item>
+        <item>an alien tourist</item>
+        <item>a penguin DJ</item>
+        <item>a cloud with legs</item>
+    </string-array>
+    <string-array name="idea_what">
+        <item>riding a skateboard</item>
+        <item>eating spaghetti</item>
+        <item>late for a meeting</item>
+        <item>doing yoga</item>
+        <item>singing karaoke</item>
+        <item>stuck in traffic</item>
+        <item>throwing a party</item>
+        <item>learning to fly</item>
+        <item>fixing a rocket</item>
+        <item>dancing</item>
+    </string-array>
+    <string-array name="idea_where">
+        <item>on the moon</item>
+        <item>inside a teacup</item>
+        <item>at the bottom of the sea</item>
+        <item>on top of a pizza</item>
+        <item>in outer space</item>
+        <item>at the office</item>
+        <item>in a jungle of broccoli</item>
+        <item>on a rainbow</item>
+        <item>in your kitchen</item>
+        <item>inside a snow globe</item>
+    </string-array>
+    <string name="zoom_fit">Fit to screen</string>
 </resources>

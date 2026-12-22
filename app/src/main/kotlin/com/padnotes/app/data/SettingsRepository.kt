@@ -20,6 +20,7 @@ class SettingsRepository(private val store: SharedPreferences) {
             putString(PRESSURE, new.pressure.name)
             putBoolean(FINGER, new.fingerDraws)
             putBoolean(TAPS, new.tapGestures)
+            putBoolean(SOUNDS, new.playSounds)
             for ((button, action) in new.buttons) putString(BUTTON + button, action.name)
         }
     }
@@ -36,6 +37,7 @@ class SettingsRepository(private val store: SharedPreferences) {
             pressure = PenPressure.entries.find { it.name == stored[PRESSURE] } ?: defaults.pressure,
             fingerDraws = stored[FINGER] as? Boolean ?: defaults.fingerDraws,
             tapGestures = stored[TAPS] as? Boolean ?: defaults.tapGestures,
+            playSounds = stored[SOUNDS] as? Boolean ?: defaults.playSounds,
             buttons = defaults.buttons + buttons,
         )
     }
@@ -44,6 +46,7 @@ class SettingsRepository(private val store: SharedPreferences) {
         const val PRESSURE = "pressure"
         const val FINGER = "finger_draws"
         const val TAPS = "tap_gestures"
+        const val SOUNDS = "play_sounds"
         const val BUTTON = "button."
     }
 }

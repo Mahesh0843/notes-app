@@ -27,6 +27,11 @@ import com.padnotes.app.ui.library.LibraryScreen
 import com.padnotes.app.ui.library.LibraryViewModel
 import com.padnotes.app.ui.settings.SettingsScreen
 import com.padnotes.app.ui.settings.SettingsViewModel
+import com.padnotes.app.paint.PaintingKind
+import com.padnotes.app.ui.paint.PaintViewModel
+import com.padnotes.app.ui.paint.PaintingsScreen
+import com.padnotes.app.ui.paint.PlayScreen
+import com.padnotes.app.ui.paint.StudioScreen
 import com.padnotes.app.ui.theme.PadNotesTheme
 import dagger.hilt.android.AndroidEntryPoint
 
@@ -36,24 +41,28 @@ class MainActivity : ComponentActivity() {
     private val editor: EditorViewModel by viewModels()
     private val diagnostics: DiagnosticsViewModel by viewModels()
     private val settings: SettingsViewModel by viewModels()
+    private val paint: PaintViewModel by viewModels()
 
     private val penButtons = PenButtons { button, down ->
         if (settings.finding.value) {
             if (down) settings.found(button)
         } else if (editor.isOpen) {
             editor.onPenButton(button, down)
+        } else if (paint.isOpen) {
+            paint.onPenButton(button, down)
         }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        setContent { PadNotesTheme { PadNotesApp(library, editor, diagnostics, settings) } }
+        setContent { PadNotesTheme { PadNotesApp(library, editor, diagnostics, settings, paint) } }
     }
 
     override fun onStop() {
         super.onStop()
         editor.flush()
+        paint.flush()
     }
 
     /** From here on the app may miss the release of a button. */
@@ -69,7 +78,7 @@ class MainActivity : ComponentActivity() {
         if (diagnostics.recording) diagnostics.onKey(event.toReading())
         if (event.keyCode !in SYSTEM_KEYS) {
             val button = PenButtons.nameOfKey(event.keyCode, event.scanCode)
-            val used = settings.finding.value || (editor.isOpen && editor.uses(button))
+            val used = settings.finding.value || (editor.isOpen && editor.uses(button)) || (paint.isOpen && paint.uses(button))
             penButtons.key(event.keyCode, event.scanCode, down = event.action == KeyEvent.ACTION_DOWN)
             if (used) return true
         }
@@ -102,7 +111,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private enum class Screen { LIBRARY, EDITOR, DIAGNOSTICS, SETTINGS }
+private enum class Screen { LIBRARY, EDITOR, DIAGNOSTICS, SETTINGS, PAINTINGS, PAINTING }
 
 @Composable
 private fun PadNotesApp(
@@ -110,10 +119,13 @@ private fun PadNotesApp(
     editor: EditorViewModel,
     diagnostics: DiagnosticsViewModel,
     settings: SettingsViewModel,
+    paint: PaintViewModel,
 ) {
     var screen by rememberSaveable { mutableStateOf(Screen.LIBRARY) }
     var beforeSettings by rememberSaveable { mutableStateOf(Screen.LIBRARY) }
     var notebook by rememberSaveable { mutableStateOf("") }
+    var painting by rememberSaveable { mutableStateOf("") }
+    var paintingKind by rememberSaveable { mutableStateOf(PaintingKind.STUDIO) }
     val goHome = { screen = Screen.LIBRARY }
     val openSettings = {
         beforeSettings = screen
@@ -129,9 +141,26 @@ private fun PadNotesApp(
                 },
                 onOpenDiagnostics = { screen = Screen.DIAGNOSTICS },
                 onOpenSettings = openSettings,
+                onOpenPaintings = {
+                    paintingKind = it
+                    screen = Screen.PAINTINGS
+                },
             )
             Screen.EDITOR -> EditorScreen(editor, notebook, onBack = goHome, onSettings = openSettings)
             Screen.DIAGNOSTICS -> DiagnosticsScreen(diagnostics, onBack = goHome)
+            Screen.PAINTINGS -> PaintingsScreen(
+                paint,
+                paintingKind,
+                onOpen = {
+                    painting = it
+                    screen = Screen.PAINTING
+                },
+                onBack = goHome,
+            )
+            Screen.PAINTING -> when (paintingKind) {
+                PaintingKind.STUDIO -> StudioScreen(paint, painting, onBack = { screen = Screen.PAINTINGS })
+                PaintingKind.PLAY -> PlayScreen(paint, painting, onBack = { screen = Screen.PAINTINGS })
+            }
             Screen.SETTINGS -> SettingsScreen(settings, onBack = { screen = beforeSettings })
         }
     }

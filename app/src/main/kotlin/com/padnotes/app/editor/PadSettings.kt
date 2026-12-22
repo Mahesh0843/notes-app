@@ -10,5 +10,7 @@ data class PadSettings(
     val fingerDraws: Boolean = false,
     /** Two-finger tap for undo, three-finger tap for redo. */
     val tapGestures: Boolean = true,
+    /** Painting in the play section makes music. */
+    val playSounds: Boolean = true,
     val buttons: Map<String, ButtonAction> = PenButtons.DEFAULTS,
 )
