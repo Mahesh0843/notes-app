@@ -205,9 +205,15 @@ class PaintingOnDeviceTest {
         assertEquals(LayerKind.PHOTO, session.picture.active.kind)
         // With the pen, the photo can now be moved.
         awaitIdle()
+        val before = session.picture.active.tiles.toBitmap()
         penStroke(List(20) { Pair(500f + it * 20, 500f) })
-        assertLike(Color.WHITE, session.picture.active.tiles.toBitmap().getPixel(1_000, 700).let { if (it == 0) Color.WHITE else it })
-        assertEquals(0, session.picture.active.tiles.toBitmap().getPixel(100, 700))
+        val after = session.picture.active.tiles.toBitmap()
+        assertEquals(0, after.getPixel(100, 700)) // Nothing is left where the photo was.
+        var different = 0
+        for (x in 400 until 2_300 step 25) for (y in 10 until 1_530 step 25) {
+            if (Pixels.difference(before.getPixel(x - 380, y), after.getPixel(x, y)) > 60) different++
+        }
+        assertTrue("$different points differ", different < 100) // Of 4636; positions are rounded to screen pixels
         screen("photo-moved")
     }
 

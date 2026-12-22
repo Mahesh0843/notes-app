@@ -9,7 +9,9 @@ import kotlin.random.Random
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -163,6 +165,35 @@ class PaintingTest {
     }
 
     @Test
+    fun `nothing else changes the painting during longer work`() = runBlocking {
+        val session = PaintSession(lined.addLayer()) {}
+        session.work { before ->
+            session.change { addLayer() }
+            session.selectLayer(1)
+            session.undo()
+            before.copy(paper = Color.BLACK)
+        }
+        assertEquals(2, session.picture.layers.size)
+        assertEquals(2, session.picture.activeId)
+        assertEquals(Color.BLACK, session.picture.paper)
+        session.undo()
+        assertEquals(Color.WHITE, session.picture.paper)
+    }
+
+    @Test
+    fun `a closed painting can be opened and saved again`() = runBlocking {
+        val store = store()
+        val id = store.create("A", PaintingKind.STUDIO, blank)
+        store.save(id, lined)
+        store.close(id)
+        val again = store.load(id)
+        assertArrayEquals(pixels(lined), pixels(again))
+        store.save(id, again.copy(paper = Color.BLACK))
+        store.flush()
+        assertEquals(Color.RED, store().load(id).at(600, 300))
+    }
+
+    @Test
     fun `a layer can be moved`() {
         val moved = lined.withPixels(lined.active.tiles.transformed(Matrix().apply { setTranslate(0f, 500f) }))
         assertEquals(Color.RED, moved.at(600, 800))
@@ -216,6 +247,23 @@ class PaintingTest {
             File(directory, id).listFiles()!!.first { it.name.startsWith("layer-") }.writeText("broken")
             assertThrows(IOException::class.java) { runBlocking { store().load(id) } }
         }
+    }
+
+    @Test
+    fun `a failed save is reported, kept and tried again`() = runBlocking {
+        val store = store()
+        val id = store.create("A", PaintingKind.STUDIO, blank)
+        val description = File(directory, "$id/painting.json")
+        val content = description.readText()
+        description.writeText("broken")
+        store.save(id, lined)
+        store.flush()
+        assertTrue(store.failed.value)
+        assertEquals(setOf(id), store.unsaved.value)
+        description.writeText(content)
+        withTimeout(10_000) { store.unsaved.first { it.isEmpty() } }
+        assertFalse(store.failed.value)
+        assertEquals(Color.RED, store().load(id).at(600, 300))
     }
 
     @Test

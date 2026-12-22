@@ -66,6 +66,8 @@ import com.padnotes.app.paint.PaintBrush
 import com.padnotes.app.paint.PaintSurfaceView
 import com.padnotes.app.paint.Painter
 import com.padnotes.app.paint.StrokeStyle
+import com.padnotes.app.paint.Tiles
+import com.padnotes.app.ui.common.Notice
 import com.padnotes.app.ui.common.ShowNotice
 import kotlin.math.sin
 import kotlin.random.Random
@@ -77,6 +79,7 @@ internal fun PaintFrame(viewModel: PaintViewModel, id: String, onBack: () -> Uni
     val notice by viewModel.notice.collectAsStateWithLifecycle()
     val share by viewModel.share.collectAsStateWithLifecycle()
     val exporting by viewModel.exporting.collectAsStateWithLifecycle()
+    val saveFailed by viewModel.saveFailed.collectAsStateWithLifecycle()
     val snackbars = remember { SnackbarHostState() }
     val context = LocalContext.current
 
@@ -91,6 +94,7 @@ internal fun PaintFrame(viewModel: PaintViewModel, id: String, onBack: () -> Uni
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         context.startActivity(Intent.createChooser(send, null))
     }
+    LaunchedEffect(saveFailed) { if (saveFailed) viewModel.notice.value = Notice(R.string.save_failed, lasting = true) }
     ShowNotice(notice, snackbars) { viewModel.notice.value = null }
     BackHandler(onBack = onBack)
     Box(Modifier.fillMaxSize()) {
@@ -245,7 +249,7 @@ internal fun brushSample(brush: PaintBrush, color: Int): Bitmap {
     }
     painter.finish(0)
     val image = createBitmap(240, 88)
-    painter.result(com.padnotes.app.paint.Tiles.EMPTY).draw(Canvas(image), null)
+    painter.result(Tiles.EMPTY).draw(Canvas(image), null)
     return image
 }
 

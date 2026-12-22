@@ -28,6 +28,7 @@ import com.padnotes.app.paint.PAINTING_HEIGHT
 import com.padnotes.app.paint.PAINTING_WIDTH
 import com.padnotes.app.paint.Symmetry
 import com.padnotes.app.paint.Tiles
+import com.padnotes.app.paint.Timelapse
 import com.padnotes.app.paint.fill
 import com.padnotes.app.paint.with
 import com.padnotes.app.ui.common.Notice
@@ -143,10 +144,10 @@ class PaintViewModel @Inject constructor(
 
     fun close() {
         opening?.cancel()
+        _open.value?.let { store.close(it.id) }
         _open.value = null
         heldButtons.clear()
         _tools.update { it.copy(held = null) }
-        flush()
     }
 
     fun flush() {
@@ -169,6 +170,7 @@ class PaintViewModel @Inject constructor(
 
     fun fill(x: Int, y: Int) {
         val t = tools.value
+        rememberColor()
         work { it.fill(x, y, t.color or Color.BLACK, t.opacity, t.pattern) }
     }
 
@@ -208,7 +210,7 @@ class PaintViewModel @Inject constructor(
         export { picture ->
             withContext(Dispatchers.IO) {
                 store.flush()
-                gallery.saveVideo(name, store.timelapse(id), picture.toBitmap(com.padnotes.app.paint.Timelapse.WIDTH))
+                gallery.saveVideo(name, store.timelapse(id), picture.toBitmap(Timelapse.WIDTH))
             }
             notice.value = Notice(R.string.video_saved)
         }

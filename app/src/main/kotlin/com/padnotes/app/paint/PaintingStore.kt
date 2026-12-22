@@ -48,6 +48,8 @@ class PaintingStore(private val directory: File, private val scope: CoroutineSco
     /** The pixels that each layer file holds, by painting and layer, so that only changes are written. */
     private val stored = HashMap<String, Map<Int, Pair<Tiles, String>>>()
 
+    private val retrying = HashSet<String>()
+
     fun preview(id: String) = File(folder(id), "preview.png")
     fun timelapse(id: String) = Timelapse(File(folder(id), "timelapse"))
     private fun folder(id: String) = File(directory, id)
@@ -144,6 +146,16 @@ class PaintingStore(private val directory: File, private val scope: CoroutineSco
     /** Waits until everything given to [save] is stored, or has failed. */
     suspend fun flush() = withContext(io) { disk.withLock { synchronized(waiting) { waiting.keys.toList() }.forEach(::store) } }
 
+    /** Stores what is left and then forgets the pixels, which would otherwise stay in memory. */
+    fun close(id: String) {
+        scope.launch(io) {
+            disk.withLock {
+                store(id)
+                stored.remove(id)
+            }
+        }
+    }
+
     private fun store(id: String) {
         val picture = synchronized(waiting) { waiting[id] } ?: return
         try {
@@ -154,9 +166,21 @@ class PaintingStore(private val directory: File, private val scope: CoroutineSco
             list()
         } catch (e: Exception) {
             if (e is CancellationException) throw e
-            // Kept waiting; the next change tries again.
             Log.e("PaintingStore", "Could not save", e)
             failed.value = true
+            tryAgain(id)
+        }
+    }
+
+    /** Until it works, as storage may be freed at any time. Runs only once for each painting. */
+    private fun tryAgain(id: String) {
+        if (!retrying.add(id)) return
+        scope.launch(io) {
+            delay(RETRY_AFTER_MS)
+            disk.withLock {
+                retrying.remove(id)
+                store(id)
+            }
         }
     }
 
@@ -244,6 +268,7 @@ class PaintingStore(private val directory: File, private val scope: CoroutineSco
     private companion object {
         const val PREVIEW_WIDTH = 576
         const val SAVE_AFTER_MS = 700L
+        const val RETRY_AFTER_MS = 3_000L
     }
 }
 

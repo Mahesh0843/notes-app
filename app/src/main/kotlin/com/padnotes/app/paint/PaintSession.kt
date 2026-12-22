@@ -16,7 +16,10 @@ import kotlinx.coroutines.flow.StateFlow
 
 data class PaintState(val picture: Picture, val canUndo: Boolean, val canRedo: Boolean, val busy: Boolean = false)
 
-/** A painting that is open: its layers, its history and the brush. Used from the main thread only. */
+/**
+ * A painting that is open: its layers, its history and the brush. Used from the main thread only.
+ * While [busy], everything that would change it does nothing.
+ */
 class PaintSession(start: Picture, private val onChanged: (Picture) -> Unit) {
     private val timeline = Timeline(start, HISTORY_BYTES) { new, old -> new.bytesBeyond(old) }
     private val _state = MutableStateFlow(PaintState(start, canUndo = false, canRedo = false))
@@ -29,6 +32,10 @@ class PaintSession(start: Picture, private val onChanged: (Picture) -> Unit) {
     private var adjusting: Any? = null
 
     fun change(change: Picture.() -> Picture) {
+        if (!busy) record(change)
+    }
+
+    private fun record(change: Picture.() -> Picture) {
         painter.cancel() // An unfinished stroke belongs to the layer as it was.
         val new = picture.change()
         if (new == picture) return
@@ -38,6 +45,7 @@ class PaintSession(start: Picture, private val onChanged: (Picture) -> Unit) {
     }
 
     fun adjust(what: Any, change: Picture.() -> Picture) {
+        if (busy) return
         painter.cancel()
         val new = picture.change()
         if (new == picture) return
@@ -48,7 +56,7 @@ class PaintSession(start: Picture, private val onChanged: (Picture) -> Unit) {
 
     /** Not a change of its own that could be undone. */
     fun selectLayer(id: Int) {
-        if (id == picture.activeId) return
+        if (busy || id == picture.activeId) return
         painter.cancel()
         adjusting = null
         timeline.amend(picture.copy(activeId = id))
@@ -83,7 +91,7 @@ class PaintSession(start: Picture, private val onChanged: (Picture) -> Unit) {
         _state.value = _state.value.copy(busy = true)
         try {
             val new = compute(picture)
-            change { new }
+            record { new }
         } finally {
             _state.value = _state.value.copy(busy = false)
         }
