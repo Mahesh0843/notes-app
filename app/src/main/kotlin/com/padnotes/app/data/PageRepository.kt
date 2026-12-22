@@ -5,6 +5,7 @@ import com.padnotes.app.editor.Edit
 import com.padnotes.app.editor.PageSize
 import com.padnotes.app.editor.PaperTemplate
 import com.padnotes.app.ink.PageStroke
+import com.padnotes.app.pdf.PdfRef
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -25,6 +26,7 @@ class LoadedPage(
     val id: String,
     val size: PageSize,
     val template: PaperTemplate,
+    val pdf: PdfRef?,
     val strokes: List<PageStroke>,
     val unreadable: Int,
 )
@@ -74,6 +76,7 @@ class PageRepository(
             page.id,
             PageSize(page.width, page.height),
             PaperTemplate.of(page.template),
+            page.pdf,
             strokes.filterNotNull(),
             unreadable = strokes.count { it == null },
         )

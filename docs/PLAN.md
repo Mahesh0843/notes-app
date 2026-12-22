@@ -124,7 +124,7 @@ the gesture can be turned off.
 | Ink | `androidx.ink` 1.1.0-alpha14; move to 1.1.0 when stable | Google's library: low-latency wet ink, brushes, geometry, serialisation |
 | Storage | Room (SQLite) | Transactions protect ink; full-text search is included |
 | Async / DI | Coroutines and Flow / Hilt | Conventional, testable |
-| PDF | Platform `PdfRenderer` and `PdfDocument` | No extra dependency |
+| PDF | Platform `PdfRenderer` to show, `pdfbox-android` to write | The platform can only write new PDFs, where imported pages would become pictures |
 | Handwriting to text | ML Kit Digital Ink Recognition | On-device; ~20 MB model per language, downloaded once [6] |
 | SDK | `minSdk 33` | Android 13+ flags cancelled (palm) touches with `FLAG_CANCELED` [7] |
 
@@ -201,10 +201,10 @@ selected and recoloured, paintings are pixels on layers.
 Folder    id, name, createdAt, updatedAt
 Notebook  id, folderId?, title, favorite, lastPageId?, createdAt, updatedAt, deletedAt?
 Page      id, notebookId, position, width, height, template, createdAt, updatedAt, deletedAt?
-          (milestone 5 adds pdfAssetId?, pdfPageIndex?)
+          pdfAssetId?, pdfPageIndex?
 Stroke    id, pageId, zOrder, brushFamily, colorArgb, size, epsilon,
           points BLOB, minX, minY, maxX, maxY, formatVersion, createdAt
-Asset     id, sha256, mimeType, fileName, byteSize
+Asset     id, sha256, mimeType, fileName, byteSize, createdAt
 PageText  pageId, recognizedText, language, sourceUpdatedAt   (full-text indexed)
 ```
 
@@ -270,6 +270,19 @@ follows the whole range needs a custom brush. Milestone 4 adds these.
 - A selection stays until the pen touches elsewhere, whatever the tool, so that a held lasso button can be
   released before dragging.
 - The gesture for undo and redo can be turned off, as planned.
+
+**Decided in milestone 5:**
+
+- A PDF becomes a notebook of its own. The file is copied into the app once, named after its checksum, and
+  deleted when its last page is erased. Its pages can be reordered, trashed, and mixed with empty ones.
+- Every imported page gets the area of an A4 page in page units, so pens are equally thick on all of them.
+- On screen a page is one picture of moderate size, plus the visible part in full sharpness once the page
+  rests. Memory therefore depends neither on the zoom nor on the number of pages.
+- Exported ink is the stroke outline as a filled path. Android draws ink with meshes, which a PDF cannot
+  hold; these are the outlines the ink library itself uses where meshes are missing.
+- Pages that were left out are emptied in the exported file, together with bookmarks, forms and the
+  structure tree, as these could still carry their content.
+- A password is asked for once. The stored copy has none, but keeps the author's other restrictions.
 
 ## 7. Performance targets
 

@@ -118,7 +118,7 @@ private fun PagePicture(pageId: String, updatedAt: Long, thumbnails: Thumbnails)
     LaunchedEffect(pageId, updatedAt) { thumbnails.load(pageId, updatedAt)?.let { picture = it } }
     picture?.let {
         val image = remember(it) { it.asImageBitmap() }
-        Image(image, null, Modifier.fillMaxSize(), Alignment.TopCenter, ContentScale.Crop)
+        Image(image, null, Modifier.fillMaxSize(), Alignment.TopCenter, ContentScale.FillWidth)
     }
 }
 

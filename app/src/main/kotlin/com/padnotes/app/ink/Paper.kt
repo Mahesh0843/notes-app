@@ -14,11 +14,11 @@ object Paper {
     private const val SQUARE = 24f // 5 mm on A4
 
     private val fill = Paint().apply { color = COLOR }
-    private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+    internal val line = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = PRINT
         strokeWidth = 0.9f
     }
-    private val dot = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+    internal val dot = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = PRINT or 0x33000000
         strokeWidth = 3f
         strokeCap = Paint.Cap.ROUND
@@ -28,13 +28,17 @@ object Paper {
 
     fun draw(canvas: Canvas, size: PageSize, template: PaperTemplate) {
         canvas.drawRect(0f, 0f, size.width, size.height, fill)
-        val print = synchronized(prints) { prints.getOrPut(template to size) { print(template, size) } }
+        val print = printOf(size, template)
         when (template) {
             PaperTemplate.BLANK -> Unit
             PaperTemplate.RULED, PaperTemplate.GRID -> canvas.drawLines(print, line)
             PaperTemplate.DOTTED -> canvas.drawPoints(print, dot)
         }
     }
+
+    /** Points for dotted paper, otherwise the ends of lines: x and y in turn. */
+    internal fun printOf(size: PageSize, template: PaperTemplate): FloatArray =
+        synchronized(prints) { prints.getOrPut(template to size) { print(template, size) } }
 
     private fun print(template: PaperTemplate, size: PageSize): FloatArray {
         val xs = steps(SQUARE, SQUARE, size.width)

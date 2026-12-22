@@ -22,7 +22,7 @@ PRIORITIES, IN ORDER
 
 STACK
 Kotlin, Jetpack Compose, Material 3, androidx.ink (stable release), Room, Coroutines/Flow, Hilt,
-platform PdfRenderer/PdfDocument, ML Kit Digital Ink Recognition. minSdk 33, latest stable
+platform PdfRenderer to show PDFs, pdfbox-android to write them, ML Kit Digital Ink Recognition. minSdk 33, latest stable
 targetSdk. One Gradle module, separated by package. Version catalog for dependencies.
 Check current versions and API signatures in official documentation; do not write them from memory.
 

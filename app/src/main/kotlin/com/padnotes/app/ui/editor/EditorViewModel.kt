@@ -12,6 +12,7 @@ import com.padnotes.app.data.SettingsRepository
 import com.padnotes.app.data.Thumbnails
 import com.padnotes.app.editor.ButtonAction
 import com.padnotes.app.editor.PadSettings
+import com.padnotes.app.editor.PageSize
 import com.padnotes.app.editor.PaperTemplate
 import com.padnotes.app.editor.Tool
 import com.padnotes.app.editor.ToolState
@@ -19,6 +20,9 @@ import com.padnotes.app.ink.PageDocument
 import com.padnotes.app.ink.PageEditor
 import com.padnotes.app.ink.PagePosition
 import com.padnotes.app.ink.PageStroke
+import com.padnotes.app.pdf.PdfPaper
+import com.padnotes.app.pdf.PdfRef
+import com.padnotes.app.pdf.PdfStore
 import com.padnotes.app.ui.common.Notice
 import com.padnotes.app.ui.common.reportFailure
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -35,7 +39,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
 
 /** A page that is ready for writing. [unreadable] strokes are stored but cannot be shown. */
-class OpenPage(val id: String, val editor: PageEditor, val unreadable: Int)
+class OpenPage(val id: String, val editor: PageEditor, val unreadable: Int, val fromPdf: Boolean)
 
 data class EditorState(
     val title: String = "",
@@ -55,6 +59,7 @@ data class EditorState(
 class EditorViewModel @Inject constructor(
     private val pages: PageRepository,
     private val library: LibraryRepository,
+    private val pdfs: PdfStore,
     val thumbnails: Thumbnails,
     settingsRepository: SettingsRepository,
 ) : ViewModel() {
@@ -170,10 +175,11 @@ class EditorViewModel @Inject constructor(
         loading = viewModelScope.launch {
             try {
                 val loaded = checkNotNull(pages.load(target.id)) { "No such page" }
-                val editor = PageEditor(PageDocument(loaded.size, loaded.template)) { edit -> pages.save(target.id, edit) }
+                val print = loaded.pdf?.let { openPrint(it, loaded.size) }
+                val editor = PageEditor(PageDocument(loaded.size, loaded.template, print)) { edit -> pages.save(target.id, edit) }
                 editor.load(loaded.strokes)
                 editor.onHistoryChange = { if (_state.value.page?.editor === editor) updateHistory(editor) }
-                val page = OpenPage(target.id, editor, loaded.unreadable)
+                val page = OpenPage(target.id, editor, loaded.unreadable, fromPdf = loaded.pdf != null)
                 recent[target.id] = page
                 if (recent.size > KEEP_PAGES) recent.remove(recent.keys.first())
                 show(page)
@@ -186,6 +192,17 @@ class EditorViewModel @Inject constructor(
                 wanted = null
             }
         }
+    }
+
+    /** The ink is still shown, and can be added to, when the page of the PDF cannot be. */
+    private suspend fun openPrint(pdf: PdfRef, size: PageSize): PdfPaper? = try {
+        PdfPaper.open(pdfs, pdf, size, viewModelScope)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Log.e(TAG, "Could not draw a page of a PDF", e)
+        notice.value = Notice(R.string.pdf_page_failed)
+        null
     }
 
     private val editor get() = _state.value.page?.editor

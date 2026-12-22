@@ -6,6 +6,7 @@ import android.graphics.Color
 import com.padnotes.app.editor.Edit
 import com.padnotes.app.editor.PaperTemplate
 import com.padnotes.app.ink.testStroke
+import com.padnotes.app.pdf.PdfStore
 import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -146,7 +147,7 @@ class LibraryRepositoryTest {
     @Test
     fun `thumbnails show paper and ink, are kept, and can be forgotten`() = runBlocking {
         val directory = File(context.cacheDir, "t")
-        val thumbnails = Thumbnails(pages, directory)
+        val thumbnails = Thumbnails(pages, PdfStore(File(directory, "pdf"), library), directory)
         val page = ids(library.createNotebook("Look", PaperTemplate.RULED)).single()
         write(page, "a", "b")
         val updatedAt = database.pages().page(page)!!.updatedAt
@@ -157,7 +158,7 @@ class LibraryRepositoryTest {
         assertTrue("ink", darkest(200f) < 0.4f)
         assertTrue("printed line", darkest(114f + 38f * 8) in 0.4f..0.98f)
         assertSame(image, thumbnails.load(page, updatedAt))
-        assertTrue("from disk", Thumbnails(pages, directory).load(page, updatedAt)!!.sameAs(image))
+        assertTrue("from disk", Thumbnails(pages, PdfStore(File(directory, "pdf"), library), directory).load(page, updatedAt)!!.sameAs(image))
 
         write(page, "a", "b", "c")
         thumbnails.load(page, database.pages().page(page)!!.updatedAt)

@@ -11,6 +11,7 @@ import android.net.Uri
 import android.os.Environment
 import android.provider.MediaStore
 import androidx.core.graphics.createBitmap
+import java.io.File
 import java.io.IOException
 
 /** The tablet's own photo gallery: saves finished work there and reads photos chosen by the user. */
@@ -19,6 +20,13 @@ class Gallery(private val context: Context) {
         MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY), name, "image/png", Environment.DIRECTORY_PICTURES,
     ) { uri ->
         context.contentResolver.openOutputStream(uri)?.use { image.compress(Bitmap.CompressFormat.PNG, 100, it) } == true
+    }
+
+    /** A finished PNG file. */
+    fun savePicture(file: File): Uri = save(
+        MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY), file.name, "image/png", Environment.DIRECTORY_PICTURES,
+    ) { uri ->
+        context.contentResolver.openOutputStream(uri)?.use { out -> file.inputStream().use { it.copyTo(out) } } != null
     }
 
     fun saveVideo(name: String, timelapse: Timelapse, last: Bitmap): Uri = save(

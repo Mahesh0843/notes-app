@@ -16,8 +16,8 @@ android {
         applicationId = "com.padnotes.app"
         minSdk = 33
         targetSdk = 37
-        versionCode = 6
-        versionName = "0.6.0"
+        versionCode = 7
+        versionName = "0.7.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -68,6 +68,8 @@ dependencies {
     implementation(libs.hilt.android)
     ksp(libs.hilt.compiler)
     implementation(libs.input.motionprediction)
+    // Android can only make new PDFs from pictures. This adds ink to an existing one and keeps its text.
+    implementation(libs.pdfbox.android)
 
     testImplementation(platform(libs.compose.bom))
     testImplementation(libs.compose.ui.test.junit4)

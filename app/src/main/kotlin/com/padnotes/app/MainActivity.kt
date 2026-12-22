@@ -1,6 +1,9 @@
 package com.padnotes.app
 
 import android.annotation.SuppressLint
+import android.content.ContentResolver
+import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import android.view.KeyEvent
 import android.view.MotionEvent
@@ -12,11 +15,14 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.padnotes.app.diagnostics.toReading
 import com.padnotes.app.editor.PenButtons
 import com.padnotes.app.ui.diagnostics.DiagnosticsScreen
@@ -32,6 +38,8 @@ import com.padnotes.app.ui.paint.PaintViewModel
 import com.padnotes.app.ui.paint.PaintingsScreen
 import com.padnotes.app.ui.paint.PlayScreen
 import com.padnotes.app.ui.paint.StudioScreen
+import com.padnotes.app.ui.pdf.ExportViewModel
+import com.padnotes.app.ui.pdf.ImportDialogs
 import com.padnotes.app.ui.theme.PadNotesTheme
 import dagger.hilt.android.AndroidEntryPoint
 
@@ -42,6 +50,7 @@ class MainActivity : ComponentActivity() {
     private val diagnostics: DiagnosticsViewModel by viewModels()
     private val settings: SettingsViewModel by viewModels()
     private val paint: PaintViewModel by viewModels()
+    private val exports: ExportViewModel by viewModels()
 
     private val penButtons = PenButtons { button, down ->
         if (settings.finding.value) {
@@ -56,7 +65,25 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        setContent { PadNotesTheme { PadNotesApp(library, editor, diagnostics, settings, paint) } }
+        // Not again when the app returns from the background or from the list of recent apps.
+        val reopened = intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
+        if (savedInstanceState == null && !reopened) importFrom(intent)
+        setContent { PadNotesTheme { PadNotesApp(library, editor, diagnostics, settings, paint, exports) } }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        importFrom(intent)
+    }
+
+    /** A PDF that another app opens with, or shares to, this one. */
+    private fun importFrom(intent: Intent) {
+        val uri = when (intent.action) {
+            Intent.ACTION_VIEW -> intent.data
+            Intent.ACTION_SEND -> intent.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)
+            else -> null
+        }
+        if (uri?.scheme == ContentResolver.SCHEME_CONTENT) library.importPdf(uri)
     }
 
     override fun onStop() {
@@ -120,6 +147,7 @@ private fun PadNotesApp(
     diagnostics: DiagnosticsViewModel,
     settings: SettingsViewModel,
     paint: PaintViewModel,
+    exports: ExportViewModel,
 ) {
     var screen by rememberSaveable { mutableStateOf(Screen.LIBRARY) }
     var beforeSettings by rememberSaveable { mutableStateOf(Screen.LIBRARY) }
@@ -131,10 +159,18 @@ private fun PadNotesApp(
         beforeSettings = screen
         screen = Screen.SETTINGS
     }
+    val imported by library.imported.collectAsStateWithLifecycle()
+    LaunchedEffect(imported) {
+        notebook = imported ?: return@LaunchedEffect
+        screen = Screen.EDITOR
+        library.imported.value = null
+    }
+    ImportDialogs(library)
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         when (screen) {
             Screen.LIBRARY -> LibraryScreen(
                 library,
+                exports,
                 onOpen = {
                     notebook = it
                     screen = Screen.EDITOR
@@ -146,7 +182,9 @@ private fun PadNotesApp(
                     screen = Screen.PAINTINGS
                 },
             )
-            Screen.EDITOR -> EditorScreen(editor, notebook, onBack = goHome, onSettings = openSettings)
+            Screen.EDITOR -> key(notebook) {
+                EditorScreen(editor, exports, notebook, onBack = goHome, onSettings = openSettings)
+            }
             Screen.DIAGNOSTICS -> DiagnosticsScreen(diagnostics, onBack = goHome)
             Screen.PAINTINGS -> PaintingsScreen(
                 paint,

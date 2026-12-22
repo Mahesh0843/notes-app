@@ -43,8 +43,45 @@ class LibraryRepository(private val database: PadDatabase, private val now: () -
         dao.insertNotebook(
             NotebookEntity(id, folderId, title, favorite, lastPageId = null, createdAt = now(), updatedAt = now(), deletedAt = null),
         )
-        insertPage(id, position = 0, template.key)
+        insertPage(id, position = 0, template.key, PageSize.A4)
         id
+    }
+
+    /**
+     * Creates a notebook with a page of the given size for each page of a PDF and returns its ID. The [file]
+     * may be known already, if the same PDF was added before.
+     */
+    suspend fun createPdfNotebook(
+        title: String,
+        file: AssetEntity,
+        sizes: List<PageSize>,
+        folderId: String? = null,
+        favorite: Boolean = false,
+    ): String = database.withTransaction {
+        val asset = dao.assetWith(file.sha256) ?: file.also { dao.insertAsset(it) }
+        val id = newId()
+        dao.insertNotebook(
+            NotebookEntity(id, folderId, title, favorite, lastPageId = null, createdAt = now(), updatedAt = now(), deletedAt = null),
+        )
+        dao.insertPages(
+            sizes.mapIndexed { i, size ->
+                PageEntity(
+                    newId(), id, position = i, size.width, size.height, PaperTemplate.BLANK.key,
+                    createdAt = now(), updatedAt = now(), deletedAt = null, pdfAssetId = asset.id, pdfPageIndex = i,
+                )
+            },
+        )
+        id
+    }
+
+    /** The pages of a notebook in order, without those in the trash. */
+    suspend fun pages(notebookId: String): List<PageEntity> = dao.pages(notebookId)
+
+    suspend fun asset(id: String) = dao.asset(id)
+
+    /** Forgets files that no page needs any more, and returns them. */
+    suspend fun forgetUnusedAssets(): List<AssetEntity> = database.withTransaction {
+        dao.unusedAssets().onEach { dao.deleteAsset(it.id) }
     }
 
     suspend fun renameNotebook(id: String, title: String) = dao.renameNotebook(id, title)
@@ -66,11 +103,11 @@ class LibraryRepository(private val database: PadDatabase, private val now: () -
 
     // Pages
 
-    /** Adds an empty page with the same paper after the given one and returns its ID. */
+    /** Adds an empty page of the same size and paper after the given one and returns its ID. */
     suspend fun addPage(afterId: String): String = database.withTransaction {
         val after = checkNotNull(dao.page(afterId))
         val order = dao.pages(after.notebookId).map { it.id }.toMutableList()
-        val id = insertPage(after.notebookId, position = order.size, after.template)
+        val id = insertPage(after.notebookId, position = order.size, after.template, PageSize(after.width, after.height))
         order.add(order.indexOf(afterId) + 1, id)
         saveOrder(after.notebookId, order)
         id
@@ -94,7 +131,7 @@ class LibraryRepository(private val database: PadDatabase, private val now: () -
         val page = checkNotNull(dao.page(id))
         dao.setPageDeleted(id, now())
         val left = dao.pages(page.notebookId).map { it.id }
-        if (left.isEmpty()) insertPage(page.notebookId, position = 0, page.template)
+        if (left.isEmpty()) insertPage(page.notebookId, position = 0, page.template, PageSize(page.width, page.height))
         dao.touchNotebook(page.notebookId, now())
     }
 
@@ -110,11 +147,11 @@ class LibraryRepository(private val database: PadDatabase, private val now: () -
 
     suspend fun erasePage(id: String) = dao.erasePage(id)
 
-    private suspend fun insertPage(notebookId: String, position: Int, template: String): String {
+    private suspend fun insertPage(notebookId: String, position: Int, template: String, size: PageSize): String {
         val id = newId()
         dao.insertPage(
             PageEntity(
-                id, notebookId, position, PageSize.A4.width, PageSize.A4.height, template,
+                id, notebookId, position, size.width, size.height, template,
                 createdAt = now(), updatedAt = now(), deletedAt = null,
             ),
         )

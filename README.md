@@ -3,7 +3,8 @@
 A handwriting notes app for the Xiaomi Pad 7 and Xiaomi Focus Pen.
 Design and milestones: [docs/PLAN.md](docs/PLAN.md). Build prompts: [docs/PROMPT.md](docs/PROMPT.md).
 
-**Status: milestone 4.** A library with notebooks, folders, favourites and a trash. Notebooks have any number
+**Status: milestone 5.** PDFs can be imported, written on and exported, and notes can be shared as PDF or
+picture. A library with notebooks, folders, favourites and a trash. Notebooks have any number
 of pages on blank, ruled, grid or dotted paper. Pen, highlighter, eraser and lasso, undo and redo, palm
 rejection and zoom. Settings for pen pressure, pen buttons and finger drawing. Every stroke is saved when the
 pen lifts.
@@ -45,6 +46,19 @@ first, and **uninstalling erases your notes**. GitHub builds use a permanent key
 Actions secret named `DEBUG_KEYSTORE_BASE64`. Without it, every build gets a new key and the run shows a
 warning. The secret is an Android debug keystore, encoded as base64. Never commit it: this repository is
 public, and anyone with the key could sign an app that replaces yours.
+
+## PDF checklist (milestone 5)
+
+1. Tap **Import PDF** in the library, or choose PadNotes when opening or sharing a PDF in another app. It
+   becomes a notebook. Use a long one, of 100 pages or more, and leaf through it.
+2. Zoom in on small print. It is soft for a moment and must then become sharp. Tell me if that takes too long.
+3. Write in the margin, underline a word, highlight a line. Add an empty page between two pages with **+**.
+4. Choose *⋮ > Share or save*, then *All pages as a PDF* and *Share* or *Save*. Open the result in another
+   app or on a computer: the ink must be exactly where you wrote it, and the text can still be selected.
+5. Do the same with *This page as a picture*.
+6. Import a PDF with a password, such as a bank statement. PadNotes stores its copy without the password.
+
+A PDF that was digitally signed loses the validity of its signature when it is exported with ink.
 
 ## Painting checklist (0.6.0)
 

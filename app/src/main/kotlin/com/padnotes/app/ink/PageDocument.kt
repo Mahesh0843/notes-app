@@ -14,6 +14,7 @@ import com.padnotes.app.editor.Move
 import com.padnotes.app.editor.Nib
 import com.padnotes.app.editor.PageSize
 import com.padnotes.app.editor.PaperTemplate
+import com.padnotes.app.pdf.PdfPaper
 import kotlin.math.hypot
 
 /** A finished stroke. Everything is in page units. [zOrder] is its place in the drawing order. */
@@ -89,7 +90,11 @@ class PageStroke(val id: String, val zOrder: Long, val nib: Nib, val stroke: Str
 }
 
 /** The strokes of the open page, in drawing order. Use on the main thread. */
-class PageDocument(val size: PageSize = PageSize.A4, template: PaperTemplate = PaperTemplate.BLANK) {
+class PageDocument(
+    val size: PageSize = PageSize.A4,
+    template: PaperTemplate = PaperTemplate.BLANK,
+    val pdf: PdfPaper? = null,
+) {
     private val _strokes = ArrayList<PageStroke>()
     val strokes: List<PageStroke> get() = _strokes
 

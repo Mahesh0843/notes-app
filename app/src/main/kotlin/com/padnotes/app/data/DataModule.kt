@@ -3,6 +3,9 @@ package com.padnotes.app.data
 import android.content.Context
 import com.padnotes.app.paint.Gallery
 import com.padnotes.app.paint.PaintingStore
+import com.padnotes.app.pdf.Exporter
+import com.padnotes.app.pdf.PdfStore
+import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -47,8 +50,22 @@ object DataModule {
 
     @Provides
     @Singleton
-    fun thumbnails(@ApplicationContext context: Context, pages: PageRepository) =
-        Thumbnails(pages, File(context.cacheDir, "thumbnails"))
+    fun pdfs(@ApplicationContext context: Context, library: LibraryRepository): PdfStore {
+        PDFBoxResourceLoader.init(context)
+        return PdfStore(File(context.filesDir, "pdf"), library)
+    }
+
+    @Provides
+    fun documents(@ApplicationContext context: Context) = Documents(context)
+
+    @Provides
+    fun exporter(@ApplicationContext context: Context, library: LibraryRepository, pages: PageRepository, pdfs: PdfStore) =
+        Exporter(library, pages, pdfs, File(context.cacheDir, "exports"))
+
+    @Provides
+    @Singleton
+    fun thumbnails(@ApplicationContext context: Context, pages: PageRepository, pdfs: PdfStore) =
+        Thumbnails(pages, pdfs, File(context.cacheDir, "thumbnails"))
 
     @Provides
     @Singleton

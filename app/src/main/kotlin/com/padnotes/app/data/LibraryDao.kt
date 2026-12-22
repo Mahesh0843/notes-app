@@ -58,6 +58,25 @@ interface LibraryDao {
     @Insert
     suspend fun insertPage(page: PageEntity)
 
+    @Insert
+    suspend fun insertPages(pages: List<PageEntity>)
+
+    @Insert
+    suspend fun insertAsset(asset: AssetEntity)
+
+    @Query("SELECT * FROM asset WHERE id = :id")
+    suspend fun asset(id: String): AssetEntity?
+
+    @Query("SELECT * FROM asset WHERE sha256 = :sha256")
+    suspend fun assetWith(sha256: String): AssetEntity?
+
+    /** Pages in the trash still need theirs. */
+    @Query("SELECT * FROM asset WHERE id NOT IN (SELECT pdfAssetId FROM page WHERE pdfAssetId IS NOT NULL)")
+    suspend fun unusedAssets(): List<AssetEntity>
+
+    @Query("DELETE FROM asset WHERE id = :id")
+    suspend fun deleteAsset(id: String)
+
     @Query("UPDATE folder SET name = :name, updatedAt = :time WHERE id = :id")
     suspend fun renameFolder(id: String, name: String, time: Long)
 

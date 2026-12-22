@@ -12,6 +12,7 @@ import androidx.room.PrimaryKey
 import androidx.room.Query
 import androidx.room.RoomDatabase
 import androidx.room.Transaction
+import com.padnotes.app.pdf.PdfRef
 
 @Entity(tableName = "folder")
 data class FolderEntity(@PrimaryKey val id: String, val name: String, val createdAt: Long, val updatedAt: Long)
@@ -34,11 +35,25 @@ data class NotebookEntity(
     val deletedAt: Long?,
 )
 
+/** A file that pages refer to. [com.padnotes.app.pdf.PdfStore] keeps it, named after its [sha256]. */
+@Entity(tableName = "asset", indices = [Index("sha256", unique = true)])
+data class AssetEntity(
+    @PrimaryKey val id: String,
+    val sha256: String,
+    val mimeType: String,
+    val fileName: String,
+    val byteSize: Long,
+    val createdAt: Long,
+)
+
 /** A page with a [deletedAt] is in the trash. [updatedAt] changes whenever the page looks different. */
 @Entity(
     tableName = "page",
-    foreignKeys = [ForeignKey(NotebookEntity::class, ["id"], ["notebookId"], onDelete = ForeignKey.CASCADE)],
-    indices = [Index("notebookId", "position")],
+    foreignKeys = [
+        ForeignKey(NotebookEntity::class, ["id"], ["notebookId"], onDelete = ForeignKey.CASCADE),
+        ForeignKey(AssetEntity::class, ["id"], ["pdfAssetId"]),
+    ],
+    indices = [Index("notebookId", "position"), Index("pdfAssetId")],
 )
 data class PageEntity(
     @PrimaryKey val id: String,
@@ -50,7 +65,12 @@ data class PageEntity(
     val createdAt: Long,
     val updatedAt: Long,
     val deletedAt: Long?,
-)
+    /** The page of a PDF that is printed on this one. */
+    val pdfAssetId: String? = null,
+    val pdfPageIndex: Int? = null,
+) {
+    val pdf get() = if (pdfAssetId != null && pdfPageIndex != null) PdfRef(pdfAssetId, pdfPageIndex) else null
+}
 
 /** One finished stroke. [points] holds the pen input, encoded as [formatVersion] says. */
 @Entity(
@@ -115,8 +135,8 @@ interface PageDao {
 
 /** Every change of the tables needs a new version and a tested migration. Never a destructive one. */
 @Database(
-    entities = [FolderEntity::class, NotebookEntity::class, PageEntity::class, StrokeEntity::class],
-    version = 2,
+    entities = [FolderEntity::class, NotebookEntity::class, AssetEntity::class, PageEntity::class, StrokeEntity::class],
+    version = 3,
 )
 abstract class PadDatabase : RoomDatabase() {
     abstract fun pages(): PageDao

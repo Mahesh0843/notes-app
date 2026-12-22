@@ -32,9 +32,14 @@ import kotlin.math.ceil
 class DryInkView(context: Context, document: PageDocument) : View(context) {
     var document = document
         set(value) {
+            field.pdf?.hide(redraw)
             field = value
+            if (isAttachedToWindow) value.pdf?.onChange = redraw
             onDocumentChanged(PageDocument.Change.REPLACED)
         }
+
+    /** Always the same object, by which a PDF page knows who shows it. */
+    private val redraw: () -> Unit = ::invalidate
 
     private val renderer = CanvasStrokeRenderer.create()
     private val density = resources.displayMetrics.density
@@ -92,6 +97,7 @@ class DryInkView(context: Context, document: PageDocument) : View(context) {
         this.viewport = viewport
         this.limits = limits
         this.moving = moving
+        document.pdf?.show(viewport, limits, moving)
         invalidate()
     }
 
@@ -140,6 +146,7 @@ class DryInkView(context: Context, document: PageDocument) : View(context) {
                 scale(v.scale, v.scale)
                 Paper.draw(this, document.size, document.template)
             }
+            document.pdf?.draw(this, v)
             if (isHardwareAccelerated) {
                 if (cache?.isUsable(v, limits, moving) != true) redrawSettled(v, limits)
                 drawSettled(this, v)
@@ -231,8 +238,14 @@ class DryInkView(context: Context, document: PageDocument) : View(context) {
         }
     }
 
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        document.pdf?.onChange = redraw
+    }
+
     override fun onDetachedFromWindow() {
         super.onDetachedFromWindow()
+        document.pdf?.hide(redraw)
         removeCallbacks(settleWhenIdle)
         settled.discardDisplayList()
         cache = null

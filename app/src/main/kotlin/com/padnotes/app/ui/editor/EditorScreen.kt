@@ -53,11 +53,15 @@ import com.padnotes.app.ui.common.Menu
 import com.padnotes.app.ui.common.MenuItem
 import com.padnotes.app.ui.common.PaperDialog
 import com.padnotes.app.ui.common.ShowNotice
+import com.padnotes.app.pdf.ExportTarget
+import com.padnotes.app.ui.pdf.ExportDialog
+import com.padnotes.app.ui.pdf.ExportHost
+import com.padnotes.app.ui.pdf.ExportViewModel
 
 private val SIDE_INSET = 88.dp
 
 @Composable
-fun EditorScreen(viewModel: EditorViewModel, notebookId: String, onBack: () -> Unit, onSettings: () -> Unit) {
+fun EditorScreen(viewModel: EditorViewModel, exports: ExportViewModel, notebookId: String, onBack: () -> Unit, onSettings: () -> Unit) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val saveState by viewModel.saveState.collectAsStateWithLifecycle()
     val notice by viewModel.notice.collectAsStateWithLifecycle()
@@ -67,6 +71,7 @@ fun EditorScreen(viewModel: EditorViewModel, notebookId: String, onBack: () -> U
     var overview by rememberSaveable { mutableStateOf(false) }
     var confirmClear by rememberSaveable { mutableStateOf(false) }
     var choosePaper by rememberSaveable { mutableStateOf(false) }
+    var chooseExport by rememberSaveable { mutableStateOf(false) }
 
     DisposableEffect(notebookId) {
         viewModel.open(notebookId)
@@ -80,6 +85,7 @@ fun EditorScreen(viewModel: EditorViewModel, notebookId: String, onBack: () -> U
     }
 
     ShowNotice(notice, snackbars) { viewModel.notice.value = null }
+    ExportHost(exports, snackbars)
     BackHandler(onBack = leave)
     Box(Modifier.fillMaxSize().safeDrawingPadding()) {
         if (overview) {
@@ -99,6 +105,10 @@ fun EditorScreen(viewModel: EditorViewModel, notebookId: String, onBack: () -> U
                         overview = true
                     },
                     onPaper = { choosePaper = true },
+                    onExport = {
+                        surface?.finishWriting()
+                        chooseExport = true
+                    },
                     onClear = { confirmClear = true },
                     onSettings = {
                         surface?.finishWriting()
@@ -114,6 +124,17 @@ fun EditorScreen(viewModel: EditorViewModel, notebookId: String, onBack: () -> U
     }
 
     if (choosePaper) PaperDialog(state.template, { choosePaper = false }, viewModel::setTemplate)
+    state.page?.takeIf { chooseExport }?.let { page ->
+        ExportDialog(
+            listOf(
+                ExportTarget.Notebook(notebookId) to stringResource(R.string.export_notebook),
+                ExportTarget.Page(notebookId, page.id) to stringResource(R.string.export_page),
+                ExportTarget.Picture(notebookId, page.id) to stringResource(R.string.export_picture),
+            ),
+            onDismiss = { chooseExport = false },
+            onExport = exports::start,
+        )
+    }
     if (confirmClear) {
         ConfirmDialog(
             stringResource(R.string.clear_page_title),
@@ -190,6 +211,7 @@ private fun TopBar(
     onFit: () -> Unit,
     onOverview: () -> Unit,
     onPaper: () -> Unit,
+    onExport: () -> Unit,
     onClear: () -> Unit,
     onSettings: () -> Unit,
 ) {
@@ -226,12 +248,13 @@ private fun TopBar(
             BarButton(R.drawable.ic_more, R.string.more, ready) { menuOpen = true }
             Menu(
                 menuOpen,
-                listOf(
-                    MenuItem(stringResource(R.string.paper), onPaper),
-                    MenuItem(stringResource(R.string.clear_page), onClear),
-                    MenuItem(stringResource(R.string.trash_page)) { state.page?.let { viewModel.trashPage(it.id) } },
-                    MenuItem(stringResource(R.string.settings), onSettings),
-                ),
+                buildList {
+                    add(MenuItem(stringResource(R.string.export), onExport))
+                    if (state.page?.fromPdf == false) add(MenuItem(stringResource(R.string.paper), onPaper))
+                    add(MenuItem(stringResource(R.string.clear_page), onClear))
+                    add(MenuItem(stringResource(R.string.trash_page)) { state.page?.let { viewModel.trashPage(it.id) } })
+                    add(MenuItem(stringResource(R.string.settings), onSettings))
+                },
             ) { menuOpen = false }
         }
     }

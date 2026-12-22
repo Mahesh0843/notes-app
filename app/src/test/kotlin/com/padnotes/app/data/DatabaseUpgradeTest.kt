@@ -2,8 +2,10 @@ package com.padnotes.app.data
 
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
+import com.padnotes.app.editor.PageSize
 import com.padnotes.app.editor.PaperTemplate
 import com.padnotes.app.ink.testStroke
+import com.padnotes.app.pdf.PdfRef
 import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -26,9 +28,9 @@ class DatabaseUpgradeTest {
     private val context: Context = RuntimeEnvironment.getApplication()
     private val file = context.getDatabasePath("old.db")
 
-    /** Builds a database exactly as version 1 of the app did, from its recorded schema. */
-    private fun version1(fill: SQLiteDatabase.() -> Unit) {
-        val schema = JSONObject(File("schemas/com.padnotes.app.data.PadDatabase/1.json").readText()).getJSONObject("database")
+    /** Builds a database exactly as an older version of the app did, from its recorded schema. */
+    private fun build(version: Int, fill: SQLiteDatabase.() -> Unit) {
+        val schema = JSONObject(File("schemas/com.padnotes.app.data.PadDatabase/$version.json").readText()).getJSONObject("database")
         file.parentFile!!.mkdirs()
         SQLiteDatabase.openOrCreateDatabase(file, null).use { db ->
             val entities = schema.getJSONArray("entities")
@@ -41,14 +43,14 @@ class DatabaseUpgradeTest {
             val setup = schema.getJSONArray("setupQueries")
             for (i in 0 until setup.length()) db.execSQL(setup.getString(i))
             db.fill()
-            db.version = 1
+            db.version = version
         }
     }
 
     @Test
     fun `the page of version 1 becomes a notebook with all its ink`() = runBlocking {
         val strokes = List(3) { i -> StrokeCodec.encode("p", testStroke("s$i", i.toLong()) { 100f + i * 50 }, time = 5) }
-        version1 {
+        build(1) {
             execSQL("INSERT INTO page VALUES ('p', 1000, 1414, 11, 22)")
             for (s in strokes) {
                 execSQL(
@@ -84,10 +86,40 @@ class DatabaseUpgradeTest {
 
     @Test
     fun `an unused version 1 gives an empty library`() = runBlocking {
-        version1 { }
+        build(1) { }
         val database = openPadDatabase(context, "old.db")
         assertTrue(LibraryRepository(database).notebooks.first().isEmpty())
         database.close()
+    }
+
+    @Test
+    fun `notes of version 2 are unchanged and new pages can show a PDF`() = runBlocking {
+        val strokes = List(3) { i -> StrokeCodec.encode("p", testStroke("s$i", i.toLong()) { 100f + i * 50 }, time = 5) }
+        build(2) {
+            execSQL("INSERT INTO notebook VALUES ('n', NULL, 'Physics', 1, 'p', 1, 2, NULL)")
+            execSQL("INSERT INTO page VALUES ('p', 'n', 0, 1000, 1414, 'grid', 11, 22, NULL)")
+            execSQL("INSERT INTO page VALUES ('q', 'n', 1, 1000, 1414, 'ruled', 11, 22, 33)")
+            for (s in strokes) {
+                execSQL(
+                    "INSERT INTO stroke VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                    arrayOf<Any>(s.id, s.pageId, s.zOrder, s.brushFamily, s.colorArgb, s.size, s.epsilon, s.points, s.minX, s.minY, s.maxX, s.maxY, s.formatVersion, s.createdAt),
+                )
+            }
+        }
+        val database = openPadDatabase(context, "old.db")
+        try {
+            val library = LibraryRepository(database)
+            assertEquals("Physics", library.notebooks.first().single().title)
+            assertEquals(PageEntity("p", "n", 0, 1000f, 1414f, "grid", 11, 22, null), library.pages("n").single())
+            assertEquals("q", library.trashedPages.first().single().id)
+            val stored = database.pages().strokes(database.pages().strokeIds("p"))
+            stored.zip(strokes).forEach { (new, old) -> assertArrayEquals(old.points, new.points) }
+            assertEquals(3, stored.size)
+            val added = library.createPdfNotebook("Slides", AssetEntity("a", "00", "application/pdf", "Slides", 1, 1), listOf(PageSize(1414f, 1000f)))
+            assertEquals(PdfRef("a", 0), library.pages(added).single().pdf)
+        } finally {
+            database.close()
+        }
     }
 
     @Test

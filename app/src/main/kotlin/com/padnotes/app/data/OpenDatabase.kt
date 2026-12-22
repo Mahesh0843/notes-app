@@ -15,7 +15,7 @@ import java.util.UUID
 fun openPadDatabase(context: Context, name: String = PadDatabase.FILE, onDamaged: () -> Unit = {}): PadDatabase =
     Room.databaseBuilder(context, PadDatabase::class.java, name)
         .setJournalMode(RoomDatabase.JournalMode.WRITE_AHEAD_LOGGING)
-        .addMigrations(LIBRARY)
+        .addMigrations(LIBRARY, PDF)
         .openHelperFactory { config ->
             val callback = KeepDamagedFile(config.callback, onDamaged)
             FrameworkSQLiteOpenHelperFactory().create(
@@ -49,6 +49,17 @@ private val LIBRARY = object : Migration(1, 2) {
         db.execSQL("DROP TABLE page")
         db.execSQL("ALTER TABLE page_new RENAME TO page")
         db.execSQL("CREATE INDEX `index_page_notebookId_position` ON `page` (`notebookId`, `position`)")
+    }
+}
+
+/** Version 3 adds files, which pages can show. Existing pages show none. */
+private val PDF = object : Migration(2, 3) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("CREATE TABLE `asset` (`id` TEXT NOT NULL, `sha256` TEXT NOT NULL, `mimeType` TEXT NOT NULL, `fileName` TEXT NOT NULL, `byteSize` INTEGER NOT NULL, `createdAt` INTEGER NOT NULL, PRIMARY KEY(`id`))")
+        db.execSQL("CREATE UNIQUE INDEX `index_asset_sha256` ON `asset` (`sha256`)")
+        db.execSQL("ALTER TABLE `page` ADD COLUMN `pdfAssetId` TEXT DEFAULT NULL REFERENCES `asset`(`id`) ON UPDATE NO ACTION ON DELETE NO ACTION")
+        db.execSQL("ALTER TABLE `page` ADD COLUMN `pdfPageIndex` INTEGER DEFAULT NULL")
+        db.execSQL("CREATE INDEX `index_page_pdfAssetId` ON `page` (`pdfAssetId`)")
     }
 }
 

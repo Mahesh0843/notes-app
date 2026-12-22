@@ -2,6 +2,8 @@ package com.padnotes.app.ui.library
 
 import android.text.format.DateUtils
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -59,6 +61,11 @@ import com.padnotes.app.ui.common.MenuItem
 import com.padnotes.app.ui.common.NameDialog
 import com.padnotes.app.ui.common.PageCard
 import com.padnotes.app.ui.common.ShowNotice
+import com.padnotes.app.pdf.ExportTarget
+import com.padnotes.app.pdf.PdfStore
+import com.padnotes.app.ui.pdf.ExportDialog
+import com.padnotes.app.ui.pdf.ExportHost
+import com.padnotes.app.ui.pdf.ExportViewModel
 
 /** A question that is open on top of the library. */
 private sealed interface Ask {
@@ -66,6 +73,7 @@ private sealed interface Ask {
     data object NewFolder : Ask
     data object EmptyTrash : Ask
     class Rename(val notebook: NotebookSummary) : Ask
+    class Export(val notebook: NotebookSummary) : Ask
     class Move(val notebook: NotebookSummary) : Ask
     class EraseNotebook(val notebook: NotebookSummary) : Ask
     class ErasePage(val id: String) : Ask
@@ -76,6 +84,7 @@ private sealed interface Ask {
 @Composable
 fun LibraryScreen(
     viewModel: LibraryViewModel,
+    exports: ExportViewModel,
     onOpen: (String) -> Unit,
     onOpenDiagnostics: () -> Unit,
     onOpenSettings: () -> Unit,
@@ -87,7 +96,12 @@ fun LibraryScreen(
     val snackbars = remember { SnackbarHostState() }
     var ask by remember { mutableStateOf<Ask?>(null) }
 
+    val choosePdf = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) viewModel.importPdf(uri)
+    }
+
     ShowNotice(notice, snackbars) { viewModel.notice.value = null }
+    ExportHost(exports, snackbars)
     BackHandler(enabled = chosen != Section.All) { viewModel.section.value = Section.All }
 
     val library = content
@@ -117,6 +131,7 @@ fun LibraryScreen(
                         },
                     ) {
                         if (section != Section.Trash) {
+                            TextButton(onClick = { choosePdf.launch(arrayOf(PdfStore.TYPE)) }) { Text(stringResource(R.string.import_pdf)) }
                             Button(onClick = { ask = Ask.NewNotebook }) { Text(stringResource(R.string.new_notebook)) }
                         } else if (library?.trashIsEmpty == false) {
                             TextButton(onClick = { ask = Ask.EmptyTrash }) { Text(stringResource(R.string.empty_trash)) }
@@ -129,7 +144,7 @@ fun LibraryScreen(
         }
         SnackbarHost(snackbars, Modifier.align(Alignment.BottomCenter))
     }
-    ask?.let { question -> library?.let { Question(question, it, viewModel, onOpen) { ask = null } } }
+    ask?.let { question -> library?.let { Question(question, it, viewModel, exports, onOpen) { ask = null } } }
 }
 
 @Composable
@@ -265,6 +280,7 @@ private fun Shelf(viewModel: LibraryViewModel, library: Library, section: Sectio
                             viewModel.setFavorite(notebook.id, !notebook.favorite)
                         },
                         MenuItem(stringResource(R.string.move_to_folder)) { onAsk(Ask.Move(notebook)) },
+                        MenuItem(stringResource(R.string.export)) { onAsk(Ask.Export(notebook)) },
                         MenuItem(stringResource(R.string.move_to_trash)) { viewModel.trash(notebook.id) },
                     )
                 },
@@ -292,7 +308,7 @@ private fun Shelf(viewModel: LibraryViewModel, library: Library, section: Sectio
 }
 
 @Composable
-private fun Question(ask: Ask, library: Library, viewModel: LibraryViewModel, onOpen: (String) -> Unit, onDismiss: () -> Unit) {
+private fun Question(ask: Ask, library: Library, viewModel: LibraryViewModel, exports: ExportViewModel, onOpen: (String) -> Unit, onDismiss: () -> Unit) {
     val rename = stringResource(R.string.rename)
     val create = stringResource(R.string.create)
     val erase = stringResource(R.string.delete_forever)
@@ -310,6 +326,9 @@ private fun Question(ask: Ask, library: Library, viewModel: LibraryViewModel, on
         is Ask.RenameFolder -> NameDialog(rename, rename, ask.name, onDismiss = onDismiss) { name, _ ->
             viewModel.renameFolder(ask.id, name)
         }
+        is Ask.Export -> ExportDialog(
+            listOf(ExportTarget.Notebook(ask.notebook.id) to stringResource(R.string.export_notebook)), onDismiss, exports::start,
+        )
         is Ask.Move -> ChoiceDialog(
             stringResource(R.string.move_to_folder),
             listOf(null to stringResource(R.string.no_folder)) + library.folders.map { it.id to it.name },

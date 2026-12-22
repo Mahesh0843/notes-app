@@ -2,12 +2,9 @@ package com.padnotes.app.data
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
-import android.graphics.Canvas
 import android.util.Log
 import android.util.LruCache
-import androidx.core.graphics.createBitmap
-import androidx.ink.rendering.android.canvas.CanvasStrokeRenderer
-import com.padnotes.app.ink.Paper
+import com.padnotes.app.pdf.PdfStore
 import java.io.File
 import java.io.IOException
 import kotlinx.coroutines.CancellationException
@@ -20,7 +17,7 @@ import kotlinx.coroutines.withContext
  * Small pictures of pages. Each is drawn once for every state of its page and kept in [directory], which
  * may be emptied at any time.
  */
-class Thumbnails(private val pages: PageRepository, private val directory: File) {
+class Thumbnails(private val pages: PageRepository, private val pdfs: PdfStore, private val directory: File) {
     private val memory = object : LruCache<String, Bitmap>(MEMORY_BYTES) {
         override fun sizeOf(key: String, value: Bitmap) = value.byteCount
     }
@@ -61,16 +58,8 @@ class Thumbnails(private val pages: PageRepository, private val directory: File)
 
     private suspend fun draw(pageId: String): Bitmap? {
         val page = pages.load(pageId) ?: return null
-        val scale = WIDTH / page.size.width
-        val image = createBitmap(WIDTH, (page.size.height * scale).toInt())
-        val canvas = Canvas(image)
-        canvas.scale(scale, scale)
-        Paper.draw(canvas, page.size, page.template)
-        val renderer = CanvasStrokeRenderer.create()
-        @Suppress("DEPRECATION") // The canvas is ours, so its matrix is exactly the one set above.
-        val matrix = canvas.matrix
-        for (stroke in page.strokes) renderer.draw(canvas, stroke.stroke, matrix)
-        return image
+        // Only the top of a very long page, such as a receipt, is ever shown.
+        return page.toBitmap(WIDTH / page.size.width, pdfs, maxHeight = page.size.width * TALLEST)
     }
 
     private fun store(image: Bitmap, file: File, pageId: String) {
@@ -93,6 +82,7 @@ class Thumbnails(private val pages: PageRepository, private val directory: File)
 
     private companion object {
         const val WIDTH = 400
+        const val TALLEST = 1.5f
         const val MEMORY_BYTES = 48 * 1024 * 1024
     }
 }
