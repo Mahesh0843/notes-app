@@ -148,7 +148,12 @@ class SearchOnDeviceTest {
             }
             assertTrue("only $right of ${texts.size} are right", right >= 2)
         }
+        val files = context.dataDir.walk().filter { it.isFile && it.length() > 1_000_000 }.toList()
+        note("files: " + files.joinToString { "${it.relativeTo(context.dataDir)} ${it.length() / 1_000_000} MB" })
+        compose.onNodeWithText("Clear search").performClick()
+        compose.onNodeWithText("Turn off").performClick()
+        awaitText("Turn on")
+        compose.waitUntil(20_000) { runBlocking { !reader.isReady("en-US") } && stored("SELECT id FROM text_line").isEmpty() }
         for (language in LANGUAGES) DigitalInkRecognitionModelIdentifier.fromLanguageTag(language) ?: error("$language is unknown")
-        note("files: " + (context.dataDir.walk().filter { it.isFile && it.length() > 1_000_000 }.joinToString { "${it.relativeTo(context.dataDir)} ${it.length() / 1_000_000} MB" }))
     }
 }

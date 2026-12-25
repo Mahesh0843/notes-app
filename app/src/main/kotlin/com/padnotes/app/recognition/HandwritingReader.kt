@@ -42,7 +42,7 @@ val LANGUAGES = listOf(
 /** Google's ML Kit. It is only started once it is needed, that is, after the user has turned the reading on. */
 class MlKitReader(context: Context, private val executor: Executor) : HandwritingReader {
     private val models by lazy {
-        MlKit.initialize(context)
+        startLibrary(context)
         RemoteModelManager.getInstance()
     }
     private var openLanguage: String? = null
@@ -97,6 +97,16 @@ class MlKitReader(context: Context, private val executor: Executor) : Handwritin
     }
 
     private companion object {
+        private var started = false
+
+        /** The library refuses to be started twice. */
+        @Synchronized
+        fun startLibrary(context: Context) {
+            if (started) return
+            MlKit.initialize(context)
+            started = true
+        }
+
         /** The library uses no more than this. */
         const val LONGEST_CONTEXT = 20
         const val READINGS = 5

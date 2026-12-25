@@ -164,8 +164,11 @@ class InkSurfaceView(
     fun showFound(areas: List<Area>) {
         dry.found = areas
         val first = areas.minByOrNull { it.top } ?: return
-        if (position.limits == null || width == 0) return post { if (dry.found == areas) showFound(areas) }.let { }
-        val limits = position.limits ?: return
+        val limits = position.limits
+        if (limits == null || width == 0) {
+            post { if (dry.found == areas) showFound(areas) } // Not laid out yet.
+            return
+        }
         val whole = limits.fit()
         moveTo(limits.clamp(whole.copy(offsetY = height / 3f - first.top * whole.scale)), moving = false)
     }
