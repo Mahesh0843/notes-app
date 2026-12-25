@@ -2,17 +2,11 @@ package com.padnotes.app
 
 import android.content.Context
 import android.content.Intent
-import android.database.sqlite.SQLiteDatabase
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.pdf.PdfRenderer
 import android.os.Debug
 import android.os.ParcelFileDescriptor
-import android.os.SystemClock
-import android.view.InputDevice
-import android.view.MotionEvent
-import android.view.View
-import android.view.ViewGroup
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.core.content.FileProvider
 import androidx.lifecycle.ViewModelProvider
@@ -21,7 +15,6 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.padnotes.app.data.LibraryRepository
 import com.padnotes.app.data.PageRepository
 import com.padnotes.app.data.openPadDatabase
-import com.padnotes.app.ink.InkSurfaceView
 import com.padnotes.app.pdf.ExportTarget
 import com.padnotes.app.pdf.Exporter
 import com.padnotes.app.pdf.PdfStore
@@ -40,7 +33,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
-import org.junit.rules.ExternalResource
 import org.junit.runner.RunWith
 
 /** With Android's own PDF engine, which exists on devices only. */
@@ -49,79 +41,17 @@ class PdfOnDeviceTest {
     private val context: Context get() = InstrumentationRegistry.getInstrumentation().targetContext
 
     @get:Rule(order = 0)
-    val emptyLibrary = object : ExternalResource() {
-        override fun before() {
-            context.getSharedPreferences("settings", Context.MODE_PRIVATE).edit().clear().commit()
-            val file = context.getDatabasePath("padnotes.db")
-            if (file.exists()) {
-                SQLiteDatabase.openDatabase(file.path, null, SQLiteDatabase.OPEN_READWRITE or SQLiteDatabase.ENABLE_WRITE_AHEAD_LOGGING).use {
-                    for (table in listOf("stroke", "page", "notebook", "folder", "asset")) it.execSQL("DELETE FROM $table")
-                }
-            }
-            File(context.filesDir, "pdf").deleteRecursively()
-        }
-    }
+    val emptyLibrary = EmptyLibrary()
 
     @get:Rule(order = 1)
     val compose = createAndroidComposeRule<MainActivity>()
 
     private val editor get() = ViewModelProvider(compose.activity)[EditorViewModel::class.java]
     private val viewport get() = editor.position.viewport!!
-    private var downTime = 0L
+    private val hand by lazy { TabletHand(compose) }
+    private val surface get() = hand.surface
 
-    private fun find(view: View): InkSurfaceView? = when (view) {
-        is InkSurfaceView -> view
-        is ViewGroup -> (0 until view.childCount).firstNotNullOfOrNull { find(view.getChildAt(it)) }
-        else -> null
-    }
-
-    private val surface get() = find(compose.activity.window.decorView)!!
-
-    /** Points of the view: pointer ID, x and y. */
-    private fun send(action: Int, tool: Int, vararg at: Triple<Int, Float, Float>) {
-        val now = SystemClock.uptimeMillis()
-        if (action == MotionEvent.ACTION_DOWN) downTime = now
-        val properties = at.map { MotionEvent.PointerProperties().apply { id = it.first; toolType = tool } }.toTypedArray()
-        val coords = at.map { MotionEvent.PointerCoords().apply { x = it.second; y = it.third; pressure = 0.5f; size = 0.1f } }.toTypedArray()
-        val event = MotionEvent.obtain(
-            downTime, now, action, at.size, properties, coords, 0, 0, 1f, 1f, 0, 0, InputDevice.SOURCE_TOUCHSCREEN, 0,
-        )
-        compose.runOnUiThread {
-            val place = IntArray(2).also(surface::getLocationInWindow)
-            event.offsetLocation(place[0].toFloat(), place[1].toFloat())
-            surface.rootView.dispatchTouchEvent(event)
-        }
-        event.recycle()
-        SystemClock.sleep(8)
-    }
-
-    private fun writeLine(x0: Float, x1: Float, y: Float) {
-        val pen = MotionEvent.TOOL_TYPE_STYLUS
-        send(MotionEvent.ACTION_DOWN, pen, Triple(0, x0, y))
-        for (i in 1..40) send(MotionEvent.ACTION_MOVE, pen, Triple(0, x0 + (x1 - x0) * i / 40, y))
-        send(MotionEvent.ACTION_UP, pen, Triple(0, x1, y))
-    }
-
-    private fun pinchOpen(x: Float, y: Float, by: Float) {
-        val finger = MotionEvent.TOOL_TYPE_FINGER
-        val second = 1 shl MotionEvent.ACTION_POINTER_INDEX_SHIFT
-        fun both(d: Float) = arrayOf(Triple(0, x - 100 - d, y), Triple(1, x + 100 + d, y))
-        send(MotionEvent.ACTION_DOWN, finger, both(0f)[0])
-        send(MotionEvent.ACTION_POINTER_DOWN or second, finger, *both(0f))
-        for (i in 1..30) send(MotionEvent.ACTION_MOVE, finger, *both(by * i / 30))
-        send(MotionEvent.ACTION_POINTER_UP or second, finger, *both(by))
-        send(MotionEvent.ACTION_UP, finger, both(by)[0])
-    }
-
-    private fun screenshot(name: String): Bitmap {
-        compose.waitForIdle()
-        SystemClock.sleep(700) // The sharp picture of the visible part follows a little later.
-        val shot = InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot().copy(Bitmap.Config.ARGB_8888, false)
-        InstrumentationRegistry.getArguments().getString("additionalTestOutputDir")?.let { dir ->
-            File(dir, "$name.png").outputStream().use { shot.compress(Bitmap.CompressFormat.PNG, 100, it) }
-        }
-        return shot
-    }
+    private fun writeLine(x0: Float, x1: Float, y: Float) = hand.write(FloatArray(41) { x0 + (x1 - x0) * it / 40 }, FloatArray(41) { y })
 
     /** The brightness at a point of the page, moved by some pixels. */
     private fun Bitmap.at(x: Float, y: Float, dx: Int = 0, dy: Int = 0): Float {
@@ -152,7 +82,7 @@ class PdfOnDeviceTest {
     }
 
     private fun awaitPage(index: Int) = compose.waitUntil(30_000) {
-        editor.state.value.index == index && find(compose.activity.window.decorView)?.width != 0
+        editor.state.value.index == index && hand.find(compose.activity.window.decorView)?.width != 0
     }
 
     @Test
@@ -166,18 +96,18 @@ class PdfOnDeviceTest {
         val left = squareX(0) * units
         val middle = (SQUARE_Y + 20) * units
 
-        val fit = screenshot("pdf-1-fit")
+        val fit = hand.screenshot("pdf-1-fit")
         assertTrue("the square is missing", fit.at(left + 20, middle) < 0.1f)
         assertTrue("the paper is missing", fit.at(left - 20, middle) > 0.9f)
 
-        pinchOpen(viewport.toViewX(left), viewport.toViewY(middle), 300f)
+        hand.pinchOpen(viewport.toViewX(left), viewport.toViewY(middle), 300f)
         assertTrue("not zoomed", viewport.scale / editor.position.limits!!.fitScale > 2f)
-        val zoomed = screenshot("pdf-2-zoomed")
+        val zoomed = hand.screenshot("pdf-2-zoomed")
         assertTrue("not sharp", zoomed.at(left, middle, dx = 3) < 0.1f && zoomed.at(left, middle, dx = -3) > 0.9f)
 
         writeLine(viewport.toViewX(left + 20), viewport.toViewX(left + 200), viewport.toViewY(middle + 60))
         compose.waitUntil(10_000) { editor.state.value.page!!.editor.document.strokes.size == 1 }
-        assertTrue("the ink is missing", screenshot("pdf-3-ink").at(left + 100, middle + 60) < 0.3f)
+        assertTrue("the ink is missing", hand.screenshot("pdf-3-ink").at(left + 100, middle + 60) < 0.3f)
 
         // Every page is opened, as when leafing through a book.
         val ids = editor.state.value.pageIds
@@ -188,7 +118,7 @@ class PdfOnDeviceTest {
             if (i % 20 == 0) most = maxOf(most, Debug.MemoryInfo().also(Debug::getMemoryInfo).totalPss / 1_024)
         }
         compose.runOnUiThread { surface.fitPage() }
-        val last = screenshot("pdf-4-last")
+        val last = hand.screenshot("pdf-4-last")
         assertTrue("the last page is not shown", last.at(squareX(99) * units + 20, middle) < 0.1f)
         assertTrue("another page shows through", last.at(left, middle) > 0.9f)
         assertTrue("$most MB of memory", most in 1..400)

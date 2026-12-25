@@ -13,6 +13,7 @@ import androidx.core.graphics.withClip
 import androidx.core.graphics.withMatrix
 import androidx.core.graphics.withSave
 import androidx.ink.rendering.android.canvas.CanvasStrokeRenderer
+import com.padnotes.app.editor.Area
 import com.padnotes.app.editor.InkCache
 import com.padnotes.app.editor.Loop
 import com.padnotes.app.editor.Move
@@ -34,6 +35,7 @@ class DryInkView(context: Context, document: PageDocument) : View(context) {
         set(value) {
             field.pdf?.hide(redraw)
             field = value
+            found = emptyList()
             if (isAttachedToWindow) value.pdf?.onChange = redraw
             onDocumentChanged(PageDocument.Change.REPLACED)
         }
@@ -62,6 +64,15 @@ class DryInkView(context: Context, document: PageDocument) : View(context) {
     }
     private val handlePaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val loopPath = Path()
+
+    /** Places on the page that a search found, marked until the pen touches. */
+    var found: List<Area> = emptyList()
+        set(value) {
+            if (field == value) return
+            field = value
+            invalidate()
+        }
+    private val foundPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = FOUND }
 
     /** The loop being drawn with the lasso. Call [invalidate] after changing it. */
     var loop: Loop? = null
@@ -147,6 +158,13 @@ class DryInkView(context: Context, document: PageDocument) : View(context) {
                 Paper.draw(this, document.size, document.template)
             }
             document.pdf?.draw(this, v)
+            for (area in found) {
+                val margin = FOUND_MARGIN * v.scale
+                drawRoundRect(
+                    v.toViewX(area.left) - margin, v.toViewY(area.top) - margin, v.toViewX(area.right) + margin, v.toViewY(area.bottom) + margin,
+                    margin, margin, foundPaint,
+                )
+            }
             if (isHardwareAccelerated) {
                 if (cache?.isUsable(v, limits, moving) != true) redrawSettled(v, limits)
                 drawSettled(this, v)
@@ -255,6 +273,8 @@ class DryInkView(context: Context, document: PageDocument) : View(context) {
         const val PAPER_EDGE = 0x33000000
         const val ERASER_RING = 0x99000000.toInt()
         const val SELECTION = 0xFF1F6FEB.toInt()
+        const val FOUND = 0x80FFD54F.toInt()
+        const val FOUND_MARGIN = 8f // Page units.
         const val HANDLE_FILL = 0xFFFFFFFF.toInt()
         const val HANDLE_DP = 6f
         const val SETTLE_AT = 32

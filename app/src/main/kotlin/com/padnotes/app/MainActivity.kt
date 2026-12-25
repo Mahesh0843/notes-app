@@ -29,8 +29,12 @@ import com.padnotes.app.ui.diagnostics.DiagnosticsScreen
 import com.padnotes.app.ui.diagnostics.DiagnosticsViewModel
 import com.padnotes.app.ui.editor.EditorScreen
 import com.padnotes.app.ui.editor.EditorViewModel
+import com.padnotes.app.ui.editor.Found
 import com.padnotes.app.ui.library.LibraryScreen
 import com.padnotes.app.ui.library.LibraryViewModel
+import com.padnotes.app.ui.search.HandwritingPart
+import com.padnotes.app.ui.search.SearchScreen
+import com.padnotes.app.ui.search.SearchViewModel
 import com.padnotes.app.ui.settings.SettingsScreen
 import com.padnotes.app.ui.settings.SettingsViewModel
 import com.padnotes.app.paint.PaintingKind
@@ -51,6 +55,7 @@ class MainActivity : ComponentActivity() {
     private val settings: SettingsViewModel by viewModels()
     private val paint: PaintViewModel by viewModels()
     private val exports: ExportViewModel by viewModels()
+    private val search: SearchViewModel by viewModels()
 
     private val penButtons = PenButtons { button, down ->
         if (settings.finding.value) {
@@ -65,10 +70,11 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        search.start()
         // Not again when the app returns from the background or from the list of recent apps.
         val reopened = intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
         if (savedInstanceState == null && !reopened) importFrom(intent)
-        setContent { PadNotesTheme { PadNotesApp(library, editor, diagnostics, settings, paint, exports) } }
+        setContent { PadNotesTheme { PadNotesApp(library, editor, diagnostics, settings, paint, exports, search) } }
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -138,7 +144,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private enum class Screen { LIBRARY, EDITOR, DIAGNOSTICS, SETTINGS, PAINTINGS, PAINTING }
+private enum class Screen { LIBRARY, EDITOR, DIAGNOSTICS, SETTINGS, PAINTINGS, PAINTING, SEARCH }
 
 @Composable
 private fun PadNotesApp(
@@ -148,9 +154,11 @@ private fun PadNotesApp(
     settings: SettingsViewModel,
     paint: PaintViewModel,
     exports: ExportViewModel,
+    search: SearchViewModel,
 ) {
     var screen by rememberSaveable { mutableStateOf(Screen.LIBRARY) }
     var beforeSettings by rememberSaveable { mutableStateOf(Screen.LIBRARY) }
+    var beforeEditor by rememberSaveable { mutableStateOf(Screen.LIBRARY) }
     var notebook by rememberSaveable { mutableStateOf("") }
     var painting by rememberSaveable { mutableStateOf("") }
     var paintingKind by rememberSaveable { mutableStateOf(PaintingKind.STUDIO) }
@@ -159,10 +167,16 @@ private fun PadNotesApp(
         beforeSettings = screen
         screen = Screen.SETTINGS
     }
+    val open = { id: String, found: Found? ->
+        editor.found.value = found
+        // A PDF from another app can also arrive while a notebook is open.
+        if (screen != Screen.EDITOR) beforeEditor = if (screen == Screen.SEARCH) screen else Screen.LIBRARY
+        notebook = id
+        screen = Screen.EDITOR
+    }
     val imported by library.imported.collectAsStateWithLifecycle()
     LaunchedEffect(imported) {
-        notebook = imported ?: return@LaunchedEffect
-        screen = Screen.EDITOR
+        open(imported ?: return@LaunchedEffect, null)
         library.imported.value = null
     }
     ImportDialogs(library)
@@ -171,10 +185,8 @@ private fun PadNotesApp(
             Screen.LIBRARY -> LibraryScreen(
                 library,
                 exports,
-                onOpen = {
-                    notebook = it
-                    screen = Screen.EDITOR
-                },
+                onOpen = { open(it, null) },
+                onSearch = { screen = Screen.SEARCH },
                 onOpenDiagnostics = { screen = Screen.DIAGNOSTICS },
                 onOpenSettings = openSettings,
                 onOpenPaintings = {
@@ -183,7 +195,7 @@ private fun PadNotesApp(
                 },
             )
             Screen.EDITOR -> key(notebook) {
-                EditorScreen(editor, exports, notebook, onBack = goHome, onSettings = openSettings)
+                EditorScreen(editor, exports, notebook, onBack = { screen = beforeEditor }, onSettings = openSettings)
             }
             Screen.DIAGNOSTICS -> DiagnosticsScreen(diagnostics, onBack = goHome)
             Screen.PAINTINGS -> PaintingsScreen(
@@ -199,7 +211,12 @@ private fun PadNotesApp(
                 PaintingKind.STUDIO -> StudioScreen(paint, painting, onBack = { screen = Screen.PAINTINGS })
                 PaintingKind.PLAY -> PlayScreen(paint, painting, onBack = { screen = Screen.PAINTINGS })
             }
-            Screen.SETTINGS -> SettingsScreen(settings, onBack = { screen = beforeSettings })
+            Screen.SETTINGS -> SettingsScreen(
+                settings,
+                handwriting = { HandwritingPart(search) },
+                onBack = { screen = beforeSettings },
+            )
+            Screen.SEARCH -> SearchScreen(search, library.thumbnails, onOpen = open, onBack = goHome)
         }
     }
 }

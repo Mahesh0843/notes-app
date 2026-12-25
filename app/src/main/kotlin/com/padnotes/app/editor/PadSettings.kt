@@ -12,5 +12,7 @@ data class PadSettings(
     val tapGestures: Boolean = true,
     /** Painting in the play section makes music. */
     val playSounds: Boolean = true,
+    /** The language in which handwriting is read for the search, as a tag. Null if it is not read. */
+    val handwriting: String? = null,
     val buttons: Map<String, ButtonAction> = PenButtons.DEFAULTS,
 )

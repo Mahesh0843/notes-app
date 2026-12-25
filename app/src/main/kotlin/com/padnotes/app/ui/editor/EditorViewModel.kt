@@ -10,6 +10,7 @@ import com.padnotes.app.data.PageRepository
 import com.padnotes.app.data.SaveState
 import com.padnotes.app.data.SettingsRepository
 import com.padnotes.app.data.Thumbnails
+import com.padnotes.app.editor.Area
 import com.padnotes.app.editor.ButtonAction
 import com.padnotes.app.editor.PadSettings
 import com.padnotes.app.editor.PageSize
@@ -40,6 +41,9 @@ import kotlinx.coroutines.withTimeoutOrNull
 
 /** A page that is ready for writing. [unreadable] strokes are stored but cannot be shown. */
 class OpenPage(val id: String, val editor: PageEditor, val unreadable: Int, val fromPdf: Boolean)
+
+/** Places on a page that a search found. */
+class Found(val pageId: String, val areas: List<Area>)
 
 data class EditorState(
     val title: String = "",
@@ -85,6 +89,9 @@ class EditorViewModel @Inject constructor(
     /** Where the eraser button of the pen switches back to. */
     private var beforeEraser = Tool.PEN
 
+    /** What to show when the notebook opens. Null once it is shown. */
+    val found = MutableStateFlow<Found?>(null)
+
     val isOpen get() = following?.isActive == true
 
     private var notebookId: String? = null
@@ -110,7 +117,7 @@ class EditorViewModel @Inject constructor(
         following = viewModelScope.launch {
             try {
                 val notebook = checkNotNull(library.notebook(id)) { "No such notebook" }
-                wanted = notebook.lastPageId
+                wanted = found.value?.pageId ?: notebook.lastPageId
                 shownIndex = 0
                 _state.update { it.copy(title = notebook.title) }
                 // Writing changes the time of a page, which does not matter here.

@@ -86,6 +86,7 @@ fun LibraryScreen(
     viewModel: LibraryViewModel,
     exports: ExportViewModel,
     onOpen: (String) -> Unit,
+    onSearch: () -> Unit,
     onOpenDiagnostics: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenPaintings: (PaintingKind) -> Unit,
@@ -131,6 +132,7 @@ fun LibraryScreen(
                         },
                     ) {
                         if (section != Section.Trash) {
+                            IconButton(onClick = onSearch) { Icon(painterResource(R.drawable.ic_search), stringResource(R.string.search)) }
                             TextButton(onClick = { choosePdf.launch(arrayOf(PdfStore.TYPE)) }) { Text(stringResource(R.string.import_pdf)) }
                             Button(onClick = { ask = Ask.NewNotebook }) { Text(stringResource(R.string.new_notebook)) }
                         } else if (library?.trashIsEmpty == false) {

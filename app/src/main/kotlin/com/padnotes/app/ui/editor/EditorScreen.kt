@@ -177,6 +177,12 @@ private fun WritingArea(
             },
         )
         LaunchedEffect(selection) { surface?.redrawSelection() }
+        val found by viewModel.found.collectAsStateWithLifecycle()
+        LaunchedEffect(surface, page, found) {
+            if (surface == null || found == null) return@LaunchedEffect
+            if (found?.pageId == page.id) surface.showFound(found?.areas.orEmpty())
+            viewModel.found.value = null
+        }
         ToolBar(
             tools,
             viewModel::changeTools,

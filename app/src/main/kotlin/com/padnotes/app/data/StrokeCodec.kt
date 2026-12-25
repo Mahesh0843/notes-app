@@ -2,9 +2,13 @@ package com.padnotes.app.data
 
 import androidx.ink.storage.StrokeInputBatchSerialization
 import androidx.ink.strokes.Stroke
+import androidx.ink.strokes.StrokeInput
+import androidx.ink.strokes.StrokeInputBatch
 import com.padnotes.app.editor.Nib
 import com.padnotes.app.ink.PageStroke
 import com.padnotes.app.ink.brushFor
+import com.padnotes.app.recognition.PenPath
+import com.padnotes.app.recognition.thinned
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 
@@ -41,14 +45,31 @@ object StrokeCodec {
         )
     }
 
-    fun decode(row: StrokeEntity): PageStroke {
+    fun decode(row: StrokeEntity): PageStroke = read(row) { nib, inputs ->
+        val brush = brushFor(nib, row.colorArgb, row.size, row.epsilon)
+        PageStroke(row.id, row.zOrder, nib, Stroke(brush, inputs))
+    }
+
+    /** Only where the pen went, which is much quicker than [decode]. Null for a stroke without points. */
+    fun path(row: StrokeEntity): Pair<Nib, PenPath>? = read(row) { nib, inputs ->
+        val point = StrokeInput()
+        val xs = FloatArray(inputs.size)
+        val ys = FloatArray(inputs.size)
+        for (i in 0 until inputs.size) {
+            inputs.populate(i, point)
+            xs[i] = point.x
+            ys[i] = point.y
+        }
+        val (fewerXs, fewerYs) = thinned(xs, ys)
+        if (inputs.isEmpty()) null else nib to PenPath(row.id, fewerXs, fewerYs)
+    }
+
+    private inline fun <T> read(row: StrokeEntity, use: (Nib, StrokeInputBatch) -> T): T {
         if (row.formatVersion != FORMAT) throw UnreadableStroke("format ${row.formatVersion}")
         val nib = Nib.entries.find { it.key == row.brushFamily }
             ?: throw UnreadableStroke("brush ${row.brushFamily}")
         try {
-            val inputs = StrokeInputBatchSerialization.decode(ByteArrayInputStream(row.points))
-            val brush = brushFor(nib, row.colorArgb, row.size, row.epsilon)
-            return PageStroke(row.id, row.zOrder, nib, Stroke(brush, inputs))
+            return use(nib, StrokeInputBatchSerialization.decode(ByteArrayInputStream(row.points)))
         } catch (e: Exception) {
             throw UnreadableStroke("damaged stroke ${row.id}", e)
         }

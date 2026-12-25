@@ -83,6 +83,8 @@ jobs:
               for line in open(path, errors="replace"):
                   if any(tag in line for tag in (" E AndroidRuntime", " F DEBUG", " F libc", " A DEBUG", " A libc")):
                       print("CRASH", line.rstrip()[:240])
+                  if " I PadNotesTest" in line:
+                      print("NOTE", line.split("PadNotesTest", 1)[1].rstrip()[:240])
           PY
       - name: Upload screenshots and reports
         if: always()

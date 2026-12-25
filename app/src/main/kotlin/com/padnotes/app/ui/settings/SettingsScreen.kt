@@ -44,7 +44,7 @@ import com.padnotes.app.editor.PenPressure
 import com.padnotes.app.ui.common.ChoiceDialog
 
 @Composable
-fun SettingsScreen(viewModel: SettingsViewModel, onBack: () -> Unit) {
+fun SettingsScreen(viewModel: SettingsViewModel, handwriting: @Composable () -> Unit = {}, onBack: () -> Unit) {
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val finding by viewModel.finding.collectAsStateWithLifecycle()
     val choosing by viewModel.choosing.collectAsStateWithLifecycle()
@@ -81,6 +81,8 @@ fun SettingsScreen(viewModel: SettingsViewModel, onBack: () -> Unit) {
             Toggle(R.string.tap_gestures, R.string.tap_gestures_text, settings.tapGestures) {
                 viewModel.change { copy(tapGestures = it) }
             }
+
+            handwriting()
 
             Title(R.string.buttons_title)
             Explanation(R.string.buttons_text)

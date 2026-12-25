@@ -5,6 +5,7 @@ import androidx.core.content.edit
 import com.padnotes.app.editor.ButtonAction
 import com.padnotes.app.editor.PadSettings
 import com.padnotes.app.editor.PenPressure
+import com.padnotes.app.recognition.LANGUAGES
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
@@ -21,6 +22,7 @@ class SettingsRepository(private val store: SharedPreferences) {
             putBoolean(FINGER, new.fingerDraws)
             putBoolean(TAPS, new.tapGestures)
             putBoolean(SOUNDS, new.playSounds)
+            putString(HANDWRITING, new.handwriting)
             for ((button, action) in new.buttons) putString(BUTTON + button, action.name)
         }
     }
@@ -38,12 +40,14 @@ class SettingsRepository(private val store: SharedPreferences) {
             fingerDraws = stored[FINGER] as? Boolean ?: defaults.fingerDraws,
             tapGestures = stored[TAPS] as? Boolean ?: defaults.tapGestures,
             playSounds = stored[SOUNDS] as? Boolean ?: defaults.playSounds,
+            handwriting = (stored[HANDWRITING] as? String)?.takeIf { it in LANGUAGES },
             buttons = defaults.buttons + buttons,
         )
     }
 
     private companion object {
         const val PRESSURE = "pressure"
+        const val HANDWRITING = "handwriting"
         const val FINGER = "finger_draws"
         const val TAPS = "tap_gestures"
         const val SOUNDS = "play_sounds"

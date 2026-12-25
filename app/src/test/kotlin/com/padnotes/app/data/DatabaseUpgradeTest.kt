@@ -123,6 +123,27 @@ class DatabaseUpgradeTest {
     }
 
     @Test
+    fun `notes of version 3 are unchanged and their text can be stored`() = runBlocking {
+        build(3) {
+            execSQL("INSERT INTO notebook VALUES ('n', NULL, 'Slides', 0, 'p', 1, 2, NULL)")
+            execSQL("INSERT INTO asset VALUES ('a', '00', 'application/pdf', 'Slides', 1, 1)")
+            execSQL("INSERT INTO page VALUES ('p', 'n', 0, 1000, 1414, 'grid', 11, 22, NULL, 'a', 7)")
+        }
+        val database = openPadDatabase(context, "old.db")
+        try {
+            val library = LibraryRepository(database)
+            assertEquals(PageEntity("p", "n", 0, 1000f, 1414f, "grid", 11, 22, null, "a", 7), library.pages("n").single())
+            assertEquals(listOf(UnreadPage("p", 22)), database.texts().observeUnread("en").first())
+            val line = TextLineEntity(1, "p", 5, "Hello", "hello", 1f, 2f, 3f, 4f)
+            database.texts().store(PageTextEntity("p", "en", 22), listOf(line))
+            assertEquals(listOf(line), database.texts().lines("p"))
+            assertTrue(database.texts().observeUnread("en").first().isEmpty())
+        } finally {
+            database.close()
+        }
+    }
+
+    @Test
     fun `a damaged file is kept aside and reported`() = runBlocking {
         file.parentFile!!.mkdirs()
         val damaged = ByteArray(8_192) { (it * 7).toByte() }

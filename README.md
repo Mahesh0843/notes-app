@@ -3,7 +3,7 @@
 A handwriting notes app for the Xiaomi Pad 7 and Xiaomi Focus Pen.
 Design and milestones: [docs/PLAN.md](docs/PLAN.md). Build prompts: [docs/PROMPT.md](docs/PROMPT.md).
 
-**Status: milestone 5.** PDFs can be imported, written on and exported, and notes can be shared as PDF or
+**Status: milestone 6.** Handwriting and titles can be searched. PDFs can be imported, written on and exported, and notes can be shared as PDF or
 picture. A library with notebooks, folders, favourites and a trash. Notebooks have any number
 of pages on blank, ruled, grid or dotted paper. Pen, highlighter, eraser and lasso, undo and redo, palm
 rejection and zoom. Settings for pen pressure, pen buttons and finger drawing. Every stroke is saved when the
@@ -46,6 +46,19 @@ first, and **uninstalling erases your notes**. GitHub builds use a permanent key
 Actions secret named `DEBUG_KEYSTORE_BASE64`. Without it, every build gets a new key and the run shows a
 warning. The secret is an Android debug keystore, encoded as base64. Never commit it: this repository is
 public, and anyone with the key could sign an app that replaces yours.
+
+## Search checklist (milestone 6)
+
+1. Tap the magnifier in the library, choose your language and tap **Turn on**. This downloads about 20 MB from
+   Google, once. A new version of the app keeps it.
+2. Wait until all pages have been read, then search for words you know are in your notes. Tap a page: the line is
+   marked in yellow until the pen touches the paper.
+3. Turn on airplane mode, write a new line, go back, and search for it after a few seconds.
+4. Tell me which words are not found, and whether you print or join your letters.
+
+Only handwriting and notebook titles are searched, not the printed text of a PDF. Your notes are read on the tablet.
+Google states that its library sends technical statistics, such as the tablet model and the chosen language. As long as
+the search for handwriting is turned off, the library is not started.
 
 ## PDF checklist (milestone 5)
 

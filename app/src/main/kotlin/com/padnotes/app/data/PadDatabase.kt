@@ -135,12 +135,16 @@ interface PageDao {
 
 /** Every change of the tables needs a new version and a tested migration. Never a destructive one. */
 @Database(
-    entities = [FolderEntity::class, NotebookEntity::class, AssetEntity::class, PageEntity::class, StrokeEntity::class],
-    version = 3,
+    entities = [
+        FolderEntity::class, NotebookEntity::class, AssetEntity::class, PageEntity::class, StrokeEntity::class,
+        PageTextEntity::class, TextLineEntity::class,
+    ],
+    version = 4,
 )
 abstract class PadDatabase : RoomDatabase() {
     abstract fun pages(): PageDao
     abstract fun library(): LibraryDao
+    abstract fun texts(): TextDao
 
     companion object {
         const val FILE = "padnotes.db"

@@ -16,8 +16,10 @@ android {
         applicationId = "com.padnotes.app"
         minSdk = 33
         targetSdk = 37
-        versionCode = 7
-        versionName = "0.7.0"
+        versionCode = 8
+        versionName = "0.8.0"
+        // Tablets and the emulator. The other two would only make the app larger.
+        ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -36,6 +38,9 @@ android {
         // Newer releases must not turn an unchanged commit red.
         disable += listOf("GradleDependency", "AndroidGradlePluginVersion", "NewerVersionAvailable", "OldTargetApi")
     }
+
+    // Test helpers that both kinds of tests use.
+    for (tests in listOf("test", "androidTest")) sourceSets[tests].kotlin.directories += "src/sharedTest/kotlin"
 
     testOptions {
         unitTests.isIncludeAndroidResources = true
@@ -70,6 +75,7 @@ dependencies {
     implementation(libs.input.motionprediction)
     // Android can only make new PDFs from pictures. This adds ink to an existing one and keeps its text.
     implementation(libs.pdfbox.android)
+    implementation(libs.mlkit.digital.ink)
 
     testImplementation(platform(libs.compose.bom))
     testImplementation(libs.compose.ui.test.junit4)

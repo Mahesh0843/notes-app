@@ -1,6 +1,5 @@
 package com.padnotes.app
 
-import android.content.Context
 import android.database.DatabaseUtils
 import android.database.sqlite.SQLiteDatabase
 import android.graphics.Bitmap
@@ -31,7 +30,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
-import org.junit.rules.ExternalResource
 import org.junit.runner.RunWith
 
 /**
@@ -40,17 +38,8 @@ import org.junit.runner.RunWith
  */
 @RunWith(AndroidJUnit4::class)
 class PenWritingTest {
-    /** Every test starts with an empty library. Runs before the app is opened. */
     @get:Rule(order = 0)
-    val emptyLibrary = object : ExternalResource() {
-        override fun before() {
-            InstrumentationRegistry.getInstrumentation().targetContext
-                .getSharedPreferences("settings", Context.MODE_PRIVATE).edit().clear().commit()
-            if (databaseFile.exists()) {
-                database { for (table in listOf("stroke", "page", "notebook", "folder")) execSQL("DELETE FROM $table") }
-            }
-        }
-    }
+    val emptyLibrary = EmptyLibrary()
 
     @get:Rule(order = 1)
     val compose = createAndroidComposeRule<MainActivity>()

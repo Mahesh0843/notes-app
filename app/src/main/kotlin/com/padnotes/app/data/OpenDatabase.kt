@@ -15,7 +15,7 @@ import java.util.UUID
 fun openPadDatabase(context: Context, name: String = PadDatabase.FILE, onDamaged: () -> Unit = {}): PadDatabase =
     Room.databaseBuilder(context, PadDatabase::class.java, name)
         .setJournalMode(RoomDatabase.JournalMode.WRITE_AHEAD_LOGGING)
-        .addMigrations(LIBRARY, PDF)
+        .addMigrations(LIBRARY, PDF, TEXT)
         .openHelperFactory { config ->
             val callback = KeepDamagedFile(config.callback, onDamaged)
             FrameworkSQLiteOpenHelperFactory().create(
@@ -60,6 +60,15 @@ private val PDF = object : Migration(2, 3) {
         db.execSQL("ALTER TABLE `page` ADD COLUMN `pdfAssetId` TEXT DEFAULT NULL REFERENCES `asset`(`id`) ON UPDATE NO ACTION ON DELETE NO ACTION")
         db.execSQL("ALTER TABLE `page` ADD COLUMN `pdfPageIndex` INTEGER DEFAULT NULL")
         db.execSQL("CREATE INDEX `index_page_pdfAssetId` ON `page` (`pdfAssetId`)")
+    }
+}
+
+/** Version 4 adds what was read from the ink. Nothing has been read yet. */
+private val TEXT = object : Migration(3, 4) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("CREATE TABLE `page_text` (`pageId` TEXT NOT NULL, `reader` TEXT NOT NULL, `sourceUpdatedAt` INTEGER NOT NULL, PRIMARY KEY(`pageId`), FOREIGN KEY(`pageId`) REFERENCES `page`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )")
+        db.execSQL("CREATE TABLE `text_line` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `pageId` TEXT NOT NULL, `inkKey` INTEGER NOT NULL, `text` TEXT NOT NULL, `searchable` TEXT NOT NULL, `left` REAL NOT NULL, `top` REAL NOT NULL, `right` REAL NOT NULL, `bottom` REAL NOT NULL, FOREIGN KEY(`pageId`) REFERENCES `page_text`(`pageId`) ON UPDATE NO ACTION ON DELETE CASCADE )")
+        db.execSQL("CREATE INDEX `index_text_line_pageId` ON `text_line` (`pageId`)")
     }
 }
 

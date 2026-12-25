@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <lint>
-    <!-- A class for enrolling certificates over the network, which pdfbox-android brings along and never uses.
-         This app cannot use the network at all. -->
+    <!-- A class for enrolling certificates over the network, which pdfbox-android brings along. The app never uses it. -->
     <issue id="TrustAllX509TrustManager">
         <ignore path="**/bcpkix-*.jar" />
     </issue>

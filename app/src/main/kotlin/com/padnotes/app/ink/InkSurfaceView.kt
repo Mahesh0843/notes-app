@@ -160,6 +160,16 @@ class InkSurfaceView(
         updateMask()
     }
 
+    /** Marks places on the page until the pen touches, and moves the first one into view. */
+    fun showFound(areas: List<Area>) {
+        dry.found = areas
+        val first = areas.minByOrNull { it.top } ?: return
+        if (position.limits == null || width == 0) return post { if (dry.found == areas) showFound(areas) }.let { }
+        val limits = position.limits ?: return
+        val whole = limits.fit()
+        moveTo(limits.clamp(whole.copy(offsetY = height / 3f - first.top * whole.scale)), moving = false)
+    }
+
     fun fitPage() {
         position.limits?.let { moveTo(it.fit(), moving = false) }
     }
@@ -235,6 +245,7 @@ class InkSurfaceView(
         val event = event ?: return
         val v = position.viewport ?: return
         dry.onPenDown()
+        dry.found = emptyList()
         val index = event.findPointerIndex(pointerId)
         val tools = tools()
         if (tools.tool == Tool.ERASER || event.getToolType(index) == MotionEvent.TOOL_TYPE_ERASER) {

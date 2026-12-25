@@ -24,3 +24,10 @@ fun testStroke(
     val style = tools.style!!
     return PageStroke(id, z, nib, Stroke(brushFor(nib, style.color, style.size), inputs))
 }
+
+/** A stroke through the given points, as the tests write letters. */
+fun penStroke(id: String, z: Long, xs: FloatArray, ys: FloatArray, nib: Nib = Nib.PEN_MEDIUM): PageStroke {
+    val inputs = MutableStrokeInputBatch()
+    for (i in xs.indices) inputs.add(InputToolType.STYLUS, xs[i], ys[i], i * 8L, pressure = 0.5f)
+    return PageStroke(id, z, nib, Stroke(brushFor(nib, 0xFF1C1B1A.toInt(), 3f), inputs))
+}

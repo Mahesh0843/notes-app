@@ -5,7 +5,7 @@ Working name: **PadNotes**. The build prompt that implements this plan is in [PR
 ## 1. Goal
 
 A native Android handwriting app that feels like paper: open it, touch the pen to the glass, write.
-Everything is stored on the tablet and works offline, with no account.
+Everything is stored on the tablet and works offline, with no account. Only the language file for the handwriting search is downloaded.
 
 **Priorities, in order:** (1) pen feel, (2) never lose ink, (3) speed of finding notes, (4) everything else.
 
@@ -122,7 +122,7 @@ the gesture can be turned off.
 | Platform | Native Kotlin | Web and cross-platform layers add latency and hide pen data |
 | UI | Jetpack Compose, Material 3 | Current standard; handles resizable windows |
 | Ink | `androidx.ink` 1.1.0-alpha14; move to 1.1.0 when stable | Google's library: low-latency wet ink, brushes, geometry, serialisation |
-| Storage | Room (SQLite) | Transactions protect ink; full-text search is included |
+| Storage | Room (SQLite) | Transactions protect ink |
 | Async / DI | Coroutines and Flow / Hilt | Conventional, testable |
 | PDF | Platform `PdfRenderer` to show, `pdfbox-android` to write | The platform can only write new PDFs, where imported pages would become pictures |
 | Handwriting to text | ML Kit Digital Ink Recognition | On-device; ~20 MB model per language, downloaded once [6] |
@@ -205,7 +205,8 @@ Page      id, notebookId, position, width, height, template, createdAt, updatedA
 Stroke    id, pageId, zOrder, brushFamily, colorArgb, size, epsilon,
           points BLOB, minX, minY, maxX, maxY, formatVersion, createdAt
 Asset     id, sha256, mimeType, fileName, byteSize, createdAt
-PageText  pageId, recognizedText, language, sourceUpdatedAt   (full-text indexed)
+PageText  pageId, reader, sourceUpdatedAt
+TextLine  id, pageId, inkKey, text, searchable, left, top, right, bottom
 ```
 
 - IDs are UUIDs. Deleted notebooks and pages go to the trash and stay there until you erase them. Deleting a
@@ -283,6 +284,19 @@ follows the whole range needs a custom brush. Milestone 4 adds these.
 - Pages that were left out are emptied in the exported file, together with bookmarks, forms and the
   structure tree, as these could still carry their content.
 - A password is asked for once. The stored copy has none, but keeps the author's other restrictions.
+
+**Decided in milestone 6:**
+
+- The recognition reads one line at a time, so the app finds the lines itself (`InkLines.kt`). Frames, underlines,
+  drawings and the highlighter are left out.
+- Up to five readings of each line are stored and searched, as the right word is often the second guess. They are
+  compared as parts of words, not with a full-text index, which only finds whole words or their beginnings.
+- A page is read three seconds after the last change, in a thread that gives way to everything else. Lines whose
+  strokes did not change are not read again. All of it can be made anew, so it is never shown as if it were the note.
+- It is off until the user turns it on, because it downloads from Google and Google's library sends statistics. Until
+  then the library is not even started.
+- One language at a time. Languages written from the right are not offered, as words are put in order from the left.
+- The printed text of PDFs is not searched yet.
 
 ## 7. Performance targets
 

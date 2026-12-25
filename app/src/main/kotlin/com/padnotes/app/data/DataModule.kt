@@ -1,10 +1,14 @@
 package com.padnotes.app.data
 
 import android.content.Context
+import android.os.Process
 import com.padnotes.app.paint.Gallery
 import com.padnotes.app.paint.PaintingStore
 import com.padnotes.app.pdf.Exporter
 import com.padnotes.app.pdf.PdfStore
+import com.padnotes.app.recognition.HandwritingIndex
+import com.padnotes.app.recognition.MlKitReader
+import com.padnotes.app.recognition.Search
 import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
 import dagger.Module
 import dagger.Provides
@@ -12,11 +16,13 @@ import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import java.io.File
+import java.util.concurrent.Executors
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.flow.MutableStateFlow
 
 /** Whether a damaged database was replaced since the app started. The user must be told. */
@@ -54,6 +60,23 @@ object DataModule {
         PDFBoxResourceLoader.init(context)
         return PdfStore(File(context.filesDir, "pdf"), library)
     }
+
+    @Provides
+    @Singleton
+    fun handwriting(@ApplicationContext context: Context, database: PadDatabase, settings: SettingsRepository): HandwritingIndex {
+        // One thread that gives way to everything else, so that reading never slows down the pen.
+        val thread = Executors.newSingleThreadExecutor { work ->
+            Thread({
+                Process.setThreadPriority(Process.THREAD_PRIORITY_BACKGROUND)
+                work.run()
+            }, "handwriting")
+        }
+        val scope = CoroutineScope(SupervisorJob() + thread.asCoroutineDispatcher())
+        return HandwritingIndex(database.pages(), database.texts(), MlKitReader(context, thread), settings, scope)
+    }
+
+    @Provides
+    fun search(library: LibraryRepository, database: PadDatabase) = Search(library, database.texts())
 
     @Provides
     fun documents(@ApplicationContext context: Context) = Documents(context)

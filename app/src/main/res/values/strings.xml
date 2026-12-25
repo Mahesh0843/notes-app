@@ -337,5 +337,26 @@
         <item>in your kitchen</item>
         <item>inside a snow globe</item>
     </string-array>
+    <string name="search">Search</string>
+    <string name="search_hint">Titles and handwriting</string>
+    <string name="search_hint_titles">Titles of notebooks</string>
+    <string name="search_nothing">Nothing found.</string>
+    <string name="clear_search">Clear search</string>
+    <string name="notebooks">Notebooks</string>
+    <string name="found_on">%1$s · page %2$d</string>
+    <string name="handwriting_title">Handwriting search</string>
+    <string name="handwriting_offer">PadNotes can also find words you wrote by hand. Choose the language you write in. About 20 MB are downloaded from Google once; after that it works without internet.</string>
+    <string name="handwriting_privacy">Your notes are read on this tablet. The reading software is made by Google and, according to Google, sends it technical statistics such as the tablet model and the chosen language.</string>
+    <string name="handwriting_language">Language</string>
+    <string name="handwriting_turn_on">Turn on</string>
+    <string name="handwriting_turn_off">Turn off</string>
+    <string name="handwriting_downloading">Downloading. This needs internet once.</string>
+    <string name="handwriting_failed">That did not work. Check the internet connection and the free storage.</string>
+    <string name="handwriting_try_again">Try again</string>
+    <plurals name="handwriting_reading">
+        <item quantity="one">Reading your handwriting: %d page left</item>
+        <item quantity="other">Reading your handwriting: %d pages left</item>
+    </plurals>
+    <string name="handwriting_ready">All pages have been read.</string>
     <string name="zoom_fit">Fit to screen</string>
 </resources>
