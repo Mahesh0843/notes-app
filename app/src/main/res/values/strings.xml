@@ -359,4 +359,92 @@
     </plurals>
     <string name="handwriting_ready">All pages have been read.</string>
     <string name="zoom_fit">Fit to screen</string>
+    <string name="learn">Learn to draw</string>
+    <string name="learn_text">Follow the lines of a photo, or draw a picture step by step.</string>
+    <string name="learn_what">What shall we draw?</string>
+    <string name="new_drawing">New drawing</string>
+    <string name="no_drawings">Nothing drawn here yet.</string>
+    <string name="start_trace">Outline of a photo</string>
+    <string name="open_in_learn">Move to Learn to draw</string>
+    <string name="example">Example</string>
+    <string name="lines_strength">Lines</string>
+    <string name="lines_show">Show the lines to follow</string>
+    <string name="lines_hide">Hide the lines to follow</string>
+    <string name="outline_detail">Outline</string>
+    <string name="outline_simple">Simple</string>
+    <string name="outline_normal">Normal</string>
+    <string name="outline_fine">Detailed</string>
+    <string name="lesson_step">Step %1$d of %2$d</string>
+    <string name="lesson_before">Previous</string>
+    <string name="lesson_next">Next</string>
+    <string name="lesson_done">Finish</string>
+    <string name="lesson_again">Start again</string>
+    <string name="lesson_finished">Well done!</string>
+    <string name="lesson_finished_text">Colour it in, or draw it once more without the lines.</string>
+    <string name="lesson_shapes">Lines and shapes</string>
+    <string-array name="lesson_shapes_steps">
+        <item>Warm up. Draw three straight lines, slowly, from left to right.</item>
+        <item>Draw one long wave without lifting the pen.</item>
+        <item>Draw four circles. Move your whole arm, not only your fingers.</item>
+        <item>Draw a square and a triangle. Make the corners meet.</item>
+        <item>Draw a spiral from the inside out, then a zigzag.</item>
+    </string-array>
+    <string name="lesson_apple">Apple</string>
+    <string-array name="lesson_apple_steps">
+        <item>Draw the apple. It is a circle with a small dip at the top and at the bottom.</item>
+        <item>Add a short, bent stem that starts in the dip.</item>
+        <item>Add a leaf beside the stem, with a point at the end.</item>
+        <item>Draw a line along the middle of the leaf, and a curve on the left where the light shines.</item>
+    </string-array>
+    <string name="lesson_fish">Fish</string>
+    <string-array name="lesson_fish_steps">
+        <item>Draw the body, like a lemon lying on its side.</item>
+        <item>Add the tail. It starts at the point on the right and gets wider.</item>
+        <item>Give the fish an eye, and a small smile.</item>
+        <item>Draw a curve behind the head, then a fin on top and one below.</item>
+        <item>Add rows of small curves as scales, and bubbles in front.</item>
+    </string-array>
+    <string name="lesson_flower">Flower</string>
+    <string-array name="lesson_flower_steps">
+        <item>Start with a circle in the middle.</item>
+        <item>Draw six petals around it. Do the top and bottom ones first.</item>
+        <item>Draw the stem as two lines that bend the same way.</item>
+        <item>Add a leaf on each side of the stem.</item>
+        <item>Add a line in every petal and leaf, and dots in the middle.</item>
+    </string-array>
+    <string name="lesson_gift">Gift in 3D</string>
+    <string-array name="lesson_gift_steps">
+        <item>Draw a square. This is the front of the box.</item>
+        <item>From three corners, draw lines of the same length, slanted the same way.</item>
+        <item>Join their ends. Now the square is a box.</item>
+        <item>Draw a ribbon down the front. On top it slants like the sides of the box.</item>
+        <item>Add a bow with two loops that meet in the middle.</item>
+    </string-array>
+    <string name="lesson_cat">Cat</string>
+    <string-array name="lesson_cat_steps">
+        <item>Very lightly, draw a circle with a cross. It shows where the face goes. You will erase it later.</item>
+        <item>Draw the head around the circle, with two pointed ears.</item>
+        <item>Put the eyes on the line across, with one eye width between them. The pupils are thin.</item>
+        <item>Draw a small triangle as the nose, right on the middle line. Add the mouth below it.</item>
+        <item>Add three whiskers on each side, and the inside of the ears.</item>
+        <item>Draw the body, with a small arch between the front legs. Then erase the circle and the cross.</item>
+    </string-array>
+    <string name="lesson_bird">Bird</string>
+    <string-array name="lesson_bird_steps">
+        <item>Very lightly, draw a small circle for the head and a large egg for the body. You will erase them later.</item>
+        <item>Draw around both in one flowing line, and make the tail long.</item>
+        <item>Add a pointed beak, and an eye close to it.</item>
+        <item>Draw a wing in the middle of the body, with a few feathers.</item>
+        <item>Add legs, feet and a branch. Then erase the first shapes.</item>
+    </string-array>
+    <string name="lesson_face">Face</string>
+    <string-array name="lesson_face_steps">
+        <item>Very lightly, draw an egg with the point down. Halve it both ways: the eyes go on the line across.</item>
+        <item>Lightly mark the bottom of the nose, a little above the middle between the eyes and the chin, and the mouth below it.</item>
+        <item>Draw the eyes on the line. Leave the width of one eye between them.</item>
+        <item>Draw the nose down to the first mark. It is about as wide as the space between the eyes.</item>
+        <item>Draw the line between the lips first, then the lips around it.</item>
+        <item>Add eyebrows, ears between the eyes and the nose, and the chin.</item>
+        <item>Add the hair above the outline of the head, and the neck. Then erase the helping lines.</item>
+    </string-array>
 </resources>

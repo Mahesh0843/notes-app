@@ -110,7 +110,7 @@ internal fun PaintFrame(viewModel: PaintViewModel, id: String, onBack: () -> Uni
 }
 
 @Composable
-private fun Working(modifier: Modifier) {
+internal fun Working(modifier: Modifier) {
     val description = stringResource(R.string.working)
     LinearProgressIndicator(modifier.fillMaxWidth().semantics { contentDescription = description })
 }
@@ -123,6 +123,8 @@ internal fun PaintCanvas(
     modifier: Modifier = Modifier,
     onView: (PaintSurfaceView) -> Unit = {},
     onPaint: () -> Unit = {},
+    lines: Bitmap? = null,
+    linesStrength: Float = 1f,
 ) {
     val state by painting.session.state.collectAsStateWithLifecycle()
     val tools by viewModel.tools.collectAsStateWithLifecycle()
@@ -152,6 +154,7 @@ internal fun PaintCanvas(
     )
     // The view reads both by itself, but has to be told when to draw again.
     LaunchedEffect(state.picture, tools.symmetry) { view?.invalidate() }
+    LaunchedEffect(view, lines, linesStrength) { view?.follow(lines, linesStrength) }
 }
 
 /** One of several things to choose from, with a ring around the chosen one. */

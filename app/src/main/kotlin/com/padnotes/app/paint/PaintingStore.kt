@@ -22,9 +22,16 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /** Where a painting is shown, and which tools open it. [key] is stored. */
-enum class PaintingKind(val key: String) { STUDIO("studio"), PLAY("play") }
+enum class PaintingKind(val key: String) { STUDIO("studio"), PLAY("play"), LEARN("learn") }
 
-data class PaintingInfo(val id: String, val name: String, val kind: PaintingKind, val updatedAt: Long)
+data class PaintingInfo(
+    val id: String,
+    val name: String,
+    val kind: PaintingKind,
+    val updatedAt: Long,
+    /** Only for drawings that follow something. */
+    val tracing: Tracing? = null,
+)
 
 /**
  * Paintings as folders of files: one image for every layer and a description that names them. Changed layers
@@ -51,6 +58,7 @@ class PaintingStore(private val directory: File, private val scope: CoroutineSco
     private val retrying = HashSet<String>()
 
     fun preview(id: String) = File(folder(id), "preview.png")
+    private fun photo(id: String) = File(folder(id), "photo.png")
     fun timelapse(id: String) = Timelapse(File(folder(id), "timelapse"))
     private fun folder(id: String) = File(directory, id)
     private fun description(id: String) = AtomicFile(File(folder(id), "painting.json"))
@@ -73,14 +81,22 @@ class PaintingStore(private val directory: File, private val scope: CoroutineSco
     private fun info(id: String): PaintingInfo {
         val json = read(id)
         val kind = PaintingKind.entries.first { it.key == json.getString("kind") }
-        return PaintingInfo(id, json.getString("name"), kind, json.getLong("updatedAt"))
+        return PaintingInfo(id, json.getString("name"), kind, json.getLong("updatedAt"), json.optJSONObject("tracing")?.let(::tracingOf))
     }
 
-    suspend fun create(name: String, kind: PaintingKind, picture: Picture): String = withContext(io) {
+    /** [photo] is the one that [tracing] follows, if any. */
+    suspend fun create(
+        name: String,
+        kind: PaintingKind,
+        picture: Picture,
+        tracing: Tracing? = null,
+        photo: Bitmap? = null,
+    ): String = withContext(io) {
         val id = UUID.randomUUID().toString()
         disk.withLock {
             if (!folder(id).mkdirs()) throw IOException("Could not create a folder")
-            write(id, picture, JSONObject().put("name", name).put("kind", kind.key))
+            photo?.let { photo(id).writeImage(it) }
+            write(id, picture, JSONObject().put("name", name).put("kind", kind.key).putOpt("tracing", tracing?.toJson()))
             list()
         }
         id
@@ -233,6 +249,13 @@ class PaintingStore(private val directory: File, private val scope: CoroutineSco
 
     suspend fun rename(id: String, name: String) = describe(id) { put("name", name) }
     suspend fun setKind(id: String, kind: PaintingKind) = describe(id) { put("kind", kind.key) }
+
+    suspend fun setTracing(id: String, tracing: Tracing) = describe(id) { put("tracing", tracing.toJson()) }
+
+    /** The photo that a drawing follows. */
+    suspend fun readPhoto(id: String): Bitmap = withContext(io) {
+        BitmapFactory.decodeFile(photo(id).path) ?: throw IOException("Unreadable photo")
+    }
 
     private suspend fun describe(id: String, change: JSONObject.() -> Unit) = withContext(io) {
         disk.withLock {

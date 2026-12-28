@@ -129,7 +129,7 @@ class Pixels(val width: Int, val height: Int, val argb: IntArray = IntArray(widt
     }
 }
 
-private class IntStack {
+internal class IntStack {
     private var items = IntArray(1_024)
     private var size = 0
     val isEmpty get() = size == 0

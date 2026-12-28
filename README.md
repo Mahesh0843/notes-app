@@ -8,6 +8,7 @@ picture. A library with notebooks, folders, favourites and a trash. Notebooks ha
 of pages on blank, ruled, grid or dotted paper. Pen, highlighter, eraser and lasso, undo and redo, palm
 rejection and zoom. Settings for pen pressure, pen buttons and finger drawing. Every stroke is saved when the
 pen lifts.
+**Learn to draw** turns a photo into an outline to draw over, and teaches eight drawings step by step.
 
 ## Get the APK
 
@@ -72,6 +73,21 @@ the search for handwriting is turned off, the library is not started.
 6. Import a PDF with a password, such as a bank statement. PadNotes stores its copy without the password.
 
 A PDF that was digitally signed loses the validity of its signature when it is exported with ink.
+
+## Learn to draw checklist (0.9.0)
+
+**Learn to draw** (button at the bottom left of the home screen)
+
+1. *New drawing* > *Outline of a photo*. Choose a photo with one clear subject. Its outline appears in blue: draw
+   over it. Try *Simple*, *Normal* and *Detailed*, and fade the outline with the *Lines* slider.
+2. Do the same with a picture that is already a drawing. Each of its lines must become one line, not two.
+3. Tap the eye to hide the outline, and *Example* to see the photo beside your drawing.
+4. *New drawing* > *Cat*. Follow the steps with *Next*. The new lines are blue, earlier ones are grey, and dashed
+   ones are only a help that is erased at the end.
+5. Leave in the middle of a lesson and return: it must be at the same step.
+6. *More* > *Save picture to Gallery*. Only your own drawing may be in it, not the lines to follow.
+
+Photos are outlined on the tablet and never leave it.
 
 ## Painting checklist (0.6.0)
 

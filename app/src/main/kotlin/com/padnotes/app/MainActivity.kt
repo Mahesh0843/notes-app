@@ -39,6 +39,7 @@ import com.padnotes.app.ui.settings.SettingsScreen
 import com.padnotes.app.ui.settings.SettingsViewModel
 import com.padnotes.app.paint.PaintingKind
 import com.padnotes.app.ui.paint.PaintViewModel
+import com.padnotes.app.ui.paint.LearnScreen
 import com.padnotes.app.ui.paint.PaintingsScreen
 import com.padnotes.app.ui.paint.PlayScreen
 import com.padnotes.app.ui.paint.StudioScreen
@@ -210,6 +211,7 @@ private fun PadNotesApp(
             Screen.PAINTING -> when (paintingKind) {
                 PaintingKind.STUDIO -> StudioScreen(paint, painting, onBack = { screen = Screen.PAINTINGS })
                 PaintingKind.PLAY -> PlayScreen(paint, painting, onBack = { screen = Screen.PAINTINGS })
+                PaintingKind.LEARN -> LearnScreen(paint, painting, onBack = { screen = Screen.PAINTINGS })
             }
             Screen.SETTINGS -> SettingsScreen(
                 settings,

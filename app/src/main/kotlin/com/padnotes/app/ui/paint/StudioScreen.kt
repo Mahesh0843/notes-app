@@ -142,8 +142,6 @@ private fun TopBar(
 ) {
     val state by painting.session.state.collectAsStateWithLifecycle()
     val all by viewModel.paintings.collectAsStateWithLifecycle()
-    val unsaved by viewModel.unsaved.collectAsStateWithLifecycle()
-    val failed by viewModel.saveFailed.collectAsStateWithLifecycle()
     val exporting by viewModel.exporting.collectAsStateWithLifecycle()
     val name = all?.find { it.id == painting.id }?.name.orEmpty()
     var menu by remember { mutableStateOf(false) }
@@ -158,17 +156,7 @@ private fun TopBar(
         TextButton(onClick = onBack) { Text(stringResource(R.string.back)) }
         Column(Modifier.weight(1f)) {
             Text(name, Modifier.semantics { heading() }, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium)
-            Text(
-                stringResource(
-                    when {
-                        failed -> R.string.save_failed
-                        painting.id in unsaved -> R.string.saving
-                        else -> R.string.saved
-                    },
-                ),
-                style = MaterialTheme.typography.bodySmall,
-                color = if (failed) MaterialTheme.colorScheme.error else Color.Unspecified,
-            )
+            SaveState(viewModel, painting.id)
         }
         IconButton(onClick = { painting.session.undo() }, enabled = state.canUndo) { Icon(painterResource(R.drawable.ic_undo), stringResource(R.string.undo)) }
         IconButton(onClick = { painting.session.redo() }, enabled = state.canRedo) { Icon(painterResource(R.drawable.ic_redo), stringResource(R.string.redo)) }
@@ -248,6 +236,23 @@ private fun TopBar(
             confirmButton = { TextButton(onClick = { papers = false }) { Text(stringResource(R.string.done)) } },
         )
     }
+}
+
+@Composable
+internal fun SaveState(viewModel: PaintViewModel, id: String) {
+    val unsaved by viewModel.unsaved.collectAsStateWithLifecycle()
+    val failed by viewModel.saveFailed.collectAsStateWithLifecycle()
+    Text(
+        stringResource(
+            when {
+                failed -> R.string.save_failed
+                id in unsaved -> R.string.saving
+                else -> R.string.saved
+            },
+        ),
+        style = MaterialTheme.typography.bodySmall,
+        color = if (failed) MaterialTheme.colorScheme.error else Color.Unspecified,
+    )
 }
 
 /** A button that opens a list of choices. It is highlighted while something other than [normal] is chosen. */
@@ -352,10 +357,7 @@ private fun Sliders(tools: PaintTools, onChange: (PaintTools.() -> PaintTools) -
     if (tool == PaintTool.FILL) {
         FillPattern.entries.forEach { FilterChip(tools.pattern == it, onClick = { onChange { copy(pattern = it) } }, label = { Text(stringResource(it.label())) }) }
     } else {
-        // Every step of the slider changes the size by the same factor.
-        val range = ln(PaintTools.SMALLEST)..ln(PaintTools.LARGEST)
-        val pixels = Math.round(tools.activeBrush.size * tools.sizeFactor)
-        LabelledSlider(R.string.brush_size, "$pixels", ln(tools.sizeFactor), range) { onChange { withSize(Math.E.pow(it.toDouble()).toFloat()) } }
+        BrushSize(tools, onChange)
     }
     LabelledSlider(R.string.opacity, percent(tools.opacity), tools.opacity, 0.05f..1f) { onChange { copy(opacity = it) } }
     if (tool == PaintTool.BRUSH && tools.guide == Guide.FREE) {
@@ -363,10 +365,18 @@ private fun Sliders(tools: PaintTools, onChange: (PaintTools.() -> PaintTools) -
     }
 }
 
-private fun percent(value: Float) = "${Math.round(value * 100)}%"
+@Composable
+internal fun BrushSize(tools: PaintTools, onChange: (PaintTools.() -> PaintTools) -> Unit) {
+    // Every step of the slider changes the size by the same factor.
+    val range = ln(PaintTools.SMALLEST)..ln(PaintTools.LARGEST)
+    val pixels = Math.round(tools.activeBrush.size * tools.sizeFactor)
+    LabelledSlider(R.string.brush_size, "$pixels", ln(tools.sizeFactor), range) { onChange { withSize(Math.E.pow(it.toDouble()).toFloat()) } }
+}
+
+internal fun percent(value: Float) = "${Math.round(value * 100)}%"
 
 @Composable
-private fun LabelledSlider(
+internal fun LabelledSlider(
     label: Int,
     value: String,
     at: Float,

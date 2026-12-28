@@ -58,8 +58,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.core.graphics.scale
 import com.padnotes.app.R
 import com.padnotes.app.paint.ColoringPage
+import com.padnotes.app.paint.DrawingLesson
 import com.padnotes.app.paint.PAINTING_HEIGHT
 import com.padnotes.app.paint.PAINTING_WIDTH
 import com.padnotes.app.paint.PaintingInfo
@@ -87,7 +89,6 @@ fun PaintingsScreen(viewModel: PaintViewModel, kind: PaintingKind, onOpen: (Stri
     var renaming by remember { mutableStateOf<PaintingInfo?>(null) }
     var deleting by remember { mutableStateOf<PaintingInfo?>(null) }
     val untitled = stringResource(R.string.untitled_painting)
-    val play = kind == PaintingKind.PLAY
     val create = { start: PaintStart, name: String -> viewModel.create(name, kind, start, onOpen) }
 
     ShowNotice(notice, snackbars) { viewModel.notice.value = null }
@@ -98,24 +99,32 @@ fun PaintingsScreen(viewModel: PaintViewModel, kind: PaintingKind, onOpen: (Stri
                 TextButton(onClick = onBack) { Text(stringResource(R.string.back)) }
                 Column(Modifier.weight(1f).padding(horizontal = 8.dp)) {
                     Text(
-                        stringResource(kind.label()) + if (play) " 🎨" else "",
+                        stringResource(kind.label()) + if (kind == PaintingKind.PLAY) " 🎨" else "",
                         Modifier.semantics { heading() },
                         style = MaterialTheme.typography.headlineSmall,
                     )
                     Text(
-                        stringResource(if (play) R.string.play_text else R.string.studio_text),
+                        stringResource(
+                            when (kind) {
+                                PaintingKind.STUDIO -> R.string.studio_text
+                                PaintingKind.PLAY -> R.string.play_text
+                                PaintingKind.LEARN -> R.string.learn_text
+                            },
+                        ),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         style = MaterialTheme.typography.bodyMedium,
                     )
                 }
-                Button(onClick = { if (play) choosing = true else create(PaintStart.Blank(), untitled) }) {
-                    Text(stringResource(R.string.new_painting))
+                Button(onClick = { if (kind == PaintingKind.STUDIO) create(PaintStart.Blank(), untitled) else choosing = true }) {
+                    Text(stringResource(if (kind == PaintingKind.LEARN) R.string.new_drawing else R.string.new_painting))
                 }
             }
             val paintings = all?.filter { it.kind == kind }
             if (paintings?.isEmpty() == true) {
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text(stringResource(R.string.no_paintings)) }
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Text(stringResource(if (kind == PaintingKind.LEARN) R.string.no_drawings else R.string.no_paintings))
+                }
             }
             LazyVerticalGrid(
                 GridCells.Adaptive(260.dp),
@@ -132,8 +141,8 @@ fun PaintingsScreen(viewModel: PaintViewModel, kind: PaintingKind, onOpen: (Stri
                         listOf(
                             MenuItem(stringResource(R.string.rename)) { renaming = painting },
                             MenuItem(stringResource(R.string.duplicate)) { viewModel.duplicate(painting.id, copyName) },
-                            MenuItem(stringResource(if (play) R.string.open_in_studio else R.string.open_in_play)) {
-                                viewModel.setKind(painting.id, if (play) PaintingKind.STUDIO else PaintingKind.PLAY)
+                            otherPlace(painting).let { (place, label) ->
+                                MenuItem(stringResource(label)) { viewModel.setKind(painting.id, place) }
                             },
                             MenuItem(stringResource(R.string.delete_forever)) { deleting = painting },
                         ),
@@ -144,7 +153,10 @@ fun PaintingsScreen(viewModel: PaintViewModel, kind: PaintingKind, onOpen: (Stri
         SnackbarHost(snackbars, Modifier.align(Alignment.BottomCenter))
     }
 
-    if (choosing) StartDialog({ choosing = false }) { start, name -> create(start, name ?: untitled) }
+    if (choosing) {
+        val start: (PaintStart, String?) -> Unit = { start, name -> create(start, name ?: untitled) }
+        if (kind == PaintingKind.LEARN) LearnDialog({ choosing = false }, start) else StartDialog({ choosing = false }, start)
+    }
     renaming?.let { painting ->
         val rename = stringResource(R.string.rename)
         NameDialog(rename, rename, painting.name, onDismiss = { renaming = null }) { name, _ -> viewModel.rename(painting.id, name) }
@@ -157,6 +169,13 @@ fun PaintingsScreen(viewModel: PaintViewModel, kind: PaintingKind, onOpen: (Stri
             onDismiss = { deleting = null },
         ) { viewModel.delete(painting.id) }
     }
+}
+
+/** Where else a painting can go. What was drawn while learning can return there, as only that shows its lines. */
+private fun otherPlace(painting: PaintingInfo) = when {
+    painting.kind != PaintingKind.STUDIO -> PaintingKind.STUDIO to R.string.open_in_studio
+    painting.tracing != null -> PaintingKind.LEARN to R.string.open_in_learn
+    else -> PaintingKind.PLAY to R.string.open_in_play
 }
 
 @Composable
@@ -235,6 +254,51 @@ private fun StartDialog(onDismiss: () -> Unit, onStart: (PaintStart, name: Strin
                             value = withContext(Dispatchers.Default) {
                                 Picture(AndroidColor.WHITE, listOf(Layer(1, tiles = Tiles.of(page.toBitmap(1)))), 1).toBitmap(360).forCompose()
                             }
+                        }
+                        sample?.let { Image(it, null, Modifier.fillMaxSize()) }
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+    )
+}
+
+/** A photo whose outline is drawn over, or a lesson. */
+@Composable
+private fun LearnDialog(onDismiss: () -> Unit, onStart: (PaintStart, name: String?) -> Unit) {
+    val photo = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri: Uri? ->
+        if (uri != null) {
+            onDismiss()
+            onStart(PaintStart.Trace(uri), null)
+        }
+    }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.learn_what)) },
+        text = {
+            LazyVerticalGrid(
+                GridCells.Adaptive(130.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                item {
+                    StartCard(
+                        stringResource(R.string.start_trace),
+                        onClick = { photo.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+                    ) { Emoji("📷") }
+                }
+                items(DrawingLesson.entries) { lesson ->
+                    val name = stringResource(lesson.label())
+                    StartCard(
+                        name,
+                        onClick = {
+                            onDismiss()
+                            onStart(PaintStart.Lesson(lesson), name)
+                        },
+                    ) {
+                        val sample by produceState<ImageBitmap?>(null) {
+                            value = withContext(Dispatchers.Default) { lesson.toBitmap().scale(360, 240).forCompose() }
                         }
                         sample?.let { Image(it, null, Modifier.fillMaxSize()) }
                     }

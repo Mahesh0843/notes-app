@@ -1,5 +1,6 @@
 package com.padnotes.app.ui.paint
 
+import android.graphics.Bitmap
 import android.graphics.Color
 import android.net.Uri
 import android.util.Log
@@ -9,12 +10,16 @@ import com.padnotes.app.R
 import com.padnotes.app.data.SettingsRepository
 import com.padnotes.app.editor.ButtonAction
 import com.padnotes.app.paint.ColoringPage
+import com.padnotes.app.paint.DrawingLesson
 import com.padnotes.app.paint.Effect
+import com.padnotes.app.paint.FillPattern
 import com.padnotes.app.paint.Gallery
+import com.padnotes.app.paint.Guide
 import com.padnotes.app.paint.Layer
 import com.padnotes.app.paint.LayerBlend
 import com.padnotes.app.paint.LayerKind
 import com.padnotes.app.paint.Music
+import com.padnotes.app.paint.OutlineDetail
 import com.padnotes.app.paint.PaintBrush
 import com.padnotes.app.paint.PaintSession
 import com.padnotes.app.paint.PaintTool
@@ -29,7 +34,9 @@ import com.padnotes.app.paint.PAINTING_WIDTH
 import com.padnotes.app.paint.Symmetry
 import com.padnotes.app.paint.Tiles
 import com.padnotes.app.paint.Timelapse
+import com.padnotes.app.paint.Tracing
 import com.padnotes.app.paint.fill
+import com.padnotes.app.paint.outline
 import com.padnotes.app.paint.with
 import com.padnotes.app.ui.common.Notice
 import com.padnotes.app.ui.common.reportFailure
@@ -42,6 +49,8 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -51,7 +60,14 @@ sealed interface PaintStart {
     data class Blank(val paper: Int = Color.WHITE) : PaintStart
     data class Page(val page: ColoringPage) : PaintStart
     data class Photo(val uri: Uri) : PaintStart
+
+    /** The outline of a photo to draw over. */
+    data class Trace(val uri: Uri) : PaintStart
+    data class Lesson(val lesson: DrawingLesson) : PaintStart
 }
+
+/** What helps while learning to draw: the [lines] to follow, if any, and the picture that it will become. */
+data class Help(val tracing: Tracing, val lines: Bitmap?, val example: Bitmap, val working: Boolean = false)
 
 class OpenPainting(val id: String, val session: PaintSession)
 
@@ -102,11 +118,19 @@ class PaintViewModel @Inject constructor(
 
     fun create(name: String, kind: PaintingKind, start: PaintStart, onCreated: (String) -> Unit) = change {
         val picture = withContext(Dispatchers.Default) { firstPicture(start) }
-        onCreated(store.create(name, kind, picture))
+        val tracing = when (start) {
+            is PaintStart.Trace -> Tracing.Photo(OutlineDetail.NORMAL)
+            is PaintStart.Lesson -> Tracing.Lesson(start.lesson, step = 0)
+            else -> null
+        }
+        val photo = (start as? PaintStart.Trace)?.let { withContext(Dispatchers.IO) { gallery.readPhoto(it.uri) } }
+        onCreated(store.create(name, kind, picture, tracing, photo))
     }
 
     private fun firstPicture(start: PaintStart): Picture = when (start) {
         is PaintStart.Blank -> Picture.blank(start.paper)
+        // What is followed is not part of the drawing.
+        is PaintStart.Trace, is PaintStart.Lesson -> Picture.blank(Color.WHITE)
         is PaintStart.Page -> withLines(Tiles.of(start.page.toBitmap(Random.nextInt())))
         is PaintStart.Photo -> {
             val photo = Tiles.of(gallery.readPhoto(start.uri)).toPixels()
@@ -184,6 +208,60 @@ class PaintViewModel @Inject constructor(
 
     fun refuse() {
         notice.value = Notice(R.string.hidden_layer)
+    }
+
+    // Learning to draw
+
+    private val _help = MutableStateFlow<Help?>(null)
+    val help: StateFlow<Help?> = _help
+    private var helping: Job? = null
+    private var storing: Job? = null
+    private var toolsBefore: PaintTools? = null
+
+    fun startLearning(id: String) {
+        toolsBefore = tools.value
+        changeTools { forLearning() }
+        helping = change {
+            // The list may still be loading when Android restores the app here.
+            val tracing = paintings.filterNotNull().first().find { it.id == id }?.tracing ?: return@change
+            val example = if (tracing is Tracing.Lesson) withContext(Dispatchers.Default) { tracing.lesson.toBitmap() } else store.readPhoto(id)
+            _help.value = Help(tracing, null, example, working = true)
+            showLines(tracing, example)
+        }
+    }
+
+    /** The studio gets its own tools back. */
+    fun stopLearning() {
+        helping?.cancel()
+        _help.value = null
+        toolsBefore?.let { before -> changeTools { before.copy(held = held) } }
+        toolsBefore = null
+    }
+
+    /** Another step of the lesson, or another outline of the same photo. */
+    fun follow(tracing: Tracing) {
+        val id = _open.value?.id ?: return
+        val now = _help.value ?: return
+        if (tracing == now.tracing) return
+        helping?.cancel()
+        // The choice shows at once, and the old lines stay until the new ones are there.
+        _help.value = now.copy(tracing = tracing, working = true)
+        val before = storing
+        storing = change {
+            before?.join() // Of several quick steps the last one must win.
+            store.setTracing(id, tracing)
+        }
+        helping = change { showLines(tracing, now.example) }
+    }
+
+    private suspend fun showLines(tracing: Tracing, example: Bitmap) {
+        val lines = withContext(Dispatchers.Default) {
+            when (tracing) {
+                is Tracing.Photo -> example.outline(tracing.detail)
+                is Tracing.Lesson -> tracing.lesson.guide(tracing.step)
+            }
+        }
+        _help.value = Help(tracing, lines, example)
     }
 
     // Leaving the app
@@ -290,6 +368,21 @@ class PaintViewModel @Inject constructor(
         const val SAME_NOTE_MS = 350L
     }
 }
+
+internal val LEARN_BRUSHES = listOf(
+    "✏️" to PaintBrush.PENCIL, "🖊️" to PaintBrush.PEN, "🖍️" to PaintBrush.CRAYON, "🖌️" to PaintBrush.WATERCOLOR,
+)
+
+/** A plain pencil, without what the studio may have left behind. */
+private fun PaintTools.forLearning() = copy(
+    tool = PaintTool.BRUSH,
+    brush = PaintBrush.PENCIL,
+    color = 0xFF1C1B1A.toInt(),
+    opacity = 1f,
+    symmetry = Symmetry.NONE,
+    guide = Guide.FREE,
+    pattern = FillPattern.PLAIN,
+)
 
 internal val PLAY_BRUSHES = listOf(
     "🖍️" to PaintBrush.CRAYON, "🌈" to PaintBrush.RAINBOW, "💡" to PaintBrush.RAINBOW_NEON, "✨" to PaintBrush.GLITTER,

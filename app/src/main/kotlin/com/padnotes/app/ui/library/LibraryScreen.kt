@@ -190,6 +190,7 @@ private fun Sidebar(
 private fun paintLabel(kind: PaintingKind) = when (kind) {
     PaintingKind.STUDIO -> "🖌️ " + stringResource(R.string.art_studio)
     PaintingKind.PLAY -> "🦄 " + stringResource(R.string.play)
+    PaintingKind.LEARN -> "✏️ " + stringResource(R.string.learn)
 }
 
 /** For a split screen, where a sidebar would leave too little room. */

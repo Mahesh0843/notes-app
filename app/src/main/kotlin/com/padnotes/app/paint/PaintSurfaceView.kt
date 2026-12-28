@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapShader
+import android.graphics.BlendMode
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Matrix
@@ -81,6 +82,18 @@ class PaintSurfaceView(
     }
     private val hint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
 
+    private var lines: Bitmap? = null
+
+    /** Darkens what is below, so that paint never hides the lines and they never cover a drawn one. */
+    private val linesPaint = Paint(Paint.FILTER_BITMAP_FLAG).apply { blendMode = BlendMode.MULTIPLY }
+
+    /** Shows [lines] to draw over. They are not part of the painting. */
+    fun follow(lines: Bitmap?, strength: Float) {
+        this.lines = lines
+        linesPaint.alpha = Math.round(strength * 255)
+        invalidate()
+    }
+
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         super.onSizeChanged(w, h, oldw, oldh)
         if (w == 0 || h == 0) return
@@ -118,6 +131,7 @@ class PaintSurfaceView(
                     else -> session.painter.drawPreview(this, layer)
                 }
             }
+            lines?.let { drawBitmap(it, 0f, 0f, linesPaint) }
             drawGuides(this, v)
         }
     }

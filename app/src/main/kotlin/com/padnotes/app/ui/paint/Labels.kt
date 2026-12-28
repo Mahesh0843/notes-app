@@ -1,12 +1,15 @@
 package com.padnotes.app.ui.paint
 
+import androidx.annotation.ArrayRes
 import androidx.annotation.StringRes
 import com.padnotes.app.R
 import com.padnotes.app.paint.ColoringPage
+import com.padnotes.app.paint.DrawingLesson
 import com.padnotes.app.paint.Effect
 import com.padnotes.app.paint.FillPattern
 import com.padnotes.app.paint.Guide
 import com.padnotes.app.paint.LayerBlend
+import com.padnotes.app.paint.OutlineDetail
 import com.padnotes.app.paint.PaintBrush
 import com.padnotes.app.paint.PaintingKind
 import com.padnotes.app.paint.Symmetry
@@ -15,6 +18,7 @@ import com.padnotes.app.paint.Symmetry
 internal fun PaintingKind.label() = when (this) {
     PaintingKind.STUDIO -> R.string.art_studio
     PaintingKind.PLAY -> R.string.play
+    PaintingKind.LEARN -> R.string.learn
 }
 
 @StringRes
@@ -108,4 +112,36 @@ internal fun ColoringPage.label() = when (this) {
     ColoringPage.ROBOT -> R.string.coloring_robot
     ColoringPage.GARDEN -> R.string.coloring_garden
     ColoringPage.CASTLE -> R.string.coloring_castle
+}
+
+@StringRes
+internal fun OutlineDetail.label() = when (this) {
+    OutlineDetail.SIMPLE -> R.string.outline_simple
+    OutlineDetail.NORMAL -> R.string.outline_normal
+    OutlineDetail.FINE -> R.string.outline_fine
+}
+
+@StringRes
+internal fun DrawingLesson.label() = when (this) {
+    DrawingLesson.SHAPES -> R.string.lesson_shapes
+    DrawingLesson.APPLE -> R.string.lesson_apple
+    DrawingLesson.FISH -> R.string.lesson_fish
+    DrawingLesson.FLOWER -> R.string.lesson_flower
+    DrawingLesson.GIFT -> R.string.lesson_gift
+    DrawingLesson.CAT -> R.string.lesson_cat
+    DrawingLesson.BIRD -> R.string.lesson_bird
+    DrawingLesson.FACE -> R.string.lesson_face
+}
+
+/** One sentence for each step. */
+@ArrayRes
+internal fun DrawingLesson.texts() = when (this) {
+    DrawingLesson.SHAPES -> R.array.lesson_shapes_steps
+    DrawingLesson.APPLE -> R.array.lesson_apple_steps
+    DrawingLesson.FISH -> R.array.lesson_fish_steps
+    DrawingLesson.FLOWER -> R.array.lesson_flower_steps
+    DrawingLesson.GIFT -> R.array.lesson_gift_steps
+    DrawingLesson.CAT -> R.array.lesson_cat_steps
+    DrawingLesson.BIRD -> R.array.lesson_bird_steps
+    DrawingLesson.FACE -> R.array.lesson_face_steps
 }
