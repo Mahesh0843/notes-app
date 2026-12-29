@@ -145,6 +145,7 @@ private fun TopBar(
     val exporting by viewModel.exporting.collectAsStateWithLifecycle()
     val name = all?.find { it.id == painting.id }?.name.orEmpty()
     var menu by remember { mutableStateOf(false) }
+    var outlines by remember { mutableStateOf(false) }
     var effects by remember { mutableStateOf(false) }
     var papers by remember { mutableStateOf(false) }
     val photo = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { if (it != null) viewModel.importPhoto(it) }
@@ -179,6 +180,7 @@ private fun TopBar(
                 menu,
                 buildList {
                     add(MenuItem(stringResource(R.string.effects)) { effects = true })
+                    add(MenuItem(stringResource(R.string.crazy_outline)) { outlines = true })
                     if (state.picture.canAddLayer) {
                         add(
                             MenuItem(stringResource(R.string.import_photo)) {
@@ -197,6 +199,7 @@ private fun TopBar(
             ) { menu = false }
         }
     }
+    if (outlines) OutlineDialog({ outlines = false }, viewModel::outline)
     if (effects) {
         AlertDialog(
             onDismissRequest = { effects = false },
@@ -310,7 +313,10 @@ private val TOOLS = listOf(
 @Composable
 private fun Brushes(tools: PaintTools, onChange: (PaintTools.() -> PaintTools) -> Unit) =
     Column(Modifier.verticalScroll(rememberScrollState()).padding(10.dp).selectableGroup()) {
-        for ((group, title) in listOf(BrushGroup.REAL to R.string.brushes_real, BrushGroup.MAGIC to R.string.brushes_magic)) {
+        val groups = listOf(
+            BrushGroup.REAL to R.string.brushes_real, BrushGroup.COMIC to R.string.brushes_comic, BrushGroup.MAGIC to R.string.brushes_magic,
+        )
+        for ((group, title) in groups) {
             Text(stringResource(title), Modifier.padding(6.dp).semantics { heading() }, style = MaterialTheme.typography.titleSmall)
             PaintBrush.entries.filter { it.group == group }.forEach { brush ->
                 val chosen = tools.brush == brush
@@ -318,7 +324,7 @@ private fun Brushes(tools: PaintTools, onChange: (PaintTools.() -> PaintTools) -
                 val sample by produceState<ImageBitmap?>(null, brush, dark) {
                     val ink = AndroidColor.rgb(dark.red, dark.green, dark.blue)
                     // Colourful brushes need a colour to start from.
-                    value = withContext(Dispatchers.Default) { brushSample(brush, if (group == BrushGroup.REAL) ink else 0xFF3A86FF.toInt()).forCompose() }
+                    value = withContext(Dispatchers.Default) { brushSample(brush, if (group != BrushGroup.MAGIC) ink else 0xFF3A86FF.toInt()).forCompose() }
                 }
                 Row(
                     Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))

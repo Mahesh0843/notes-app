@@ -25,7 +25,7 @@ internal fun Tracing.toJson(): JSONObject = when (this) {
 internal fun tracingOf(json: JSONObject): Tracing? {
     OutlineDetail.entries.find { it.key == json.optString("photo") }?.let { return Tracing.Photo(it) }
     val lesson = DrawingLesson.entries.find { it.key == json.optString("lesson") } ?: return null
-    return Tracing.Lesson(lesson, json.optInt("step").coerceIn(0, lesson.steps.size))
+    return Tracing.Lesson(lesson, json.optInt("step").coerceIn(0, lesson.stepCount))
 }
 
 /** The outline of a photo that is as large as a painting, on a clear background of the same size. */

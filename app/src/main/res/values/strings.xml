@@ -238,6 +238,27 @@
     <string name="effect_glitch">Glitch</string>
     <string name="effect_comic">Comic</string>
     <string name="effect_line_art">Line art</string>
+    <string name="effect_pop_art">Pop art</string>
+    <string name="effect_heat">Heat vision</string>
+    <string name="effect_swirl">Swirl</string>
+    <string name="crazy_outline">Crazy outline</string>
+    <string name="crazy_outline_text">Goes around everything you have drawn. You can undo it. Sticker and Comic dots use your colour.</string>
+    <string name="outline_no_space">There is no empty space around a drawing here. Add the outline before you fill the background.</string>
+    <string name="outline_sticker">Sticker</string>
+    <string name="outline_rainbow">Rainbow echo</string>
+    <string name="outline_neon">Neon tube</string>
+    <string name="outline_power">Power flames</string>
+    <string name="outline_dots">Comic dots</string>
+    <string name="palette_basic">Basic</string>
+    <string name="palette_neon">Neon</string>
+    <string name="palette_hero">Hero</string>
+    <string name="palette_anime">Anime</string>
+    <string name="palette_fire">Fire</string>
+    <string name="palette_ice">Ice</string>
+    <string name="palette_galaxy">Galaxy</string>
+    <string name="heroes">Heroes and anime</string>
+    <string name="more_pictures">More pictures</string>
+    <string name="first_steps">First steps</string>
     <string name="effect_flip">Mirror</string>
     <string name="import_photo">Add a photo</string>
     <string name="paper_color">Paper colour</string>
@@ -249,6 +270,7 @@
     <string name="video_saved">Video saved in Gallery, folder PadNotes</string>
     <string name="working">Working…</string>
     <string name="brushes_real">Classic</string>
+    <string name="brushes_comic">Comic and manga</string>
     <string name="brushes_magic">Magic</string>
     <string name="brush_pen">Pen</string>
     <string name="brush_pencil">Pencil</string>
@@ -259,6 +281,18 @@
     <string name="brush_watercolor">Watercolour</string>
     <string name="brush_airbrush">Airbrush</string>
     <string name="brush_spray">Spray</string>
+    <string name="brush_chalk">Chalk</string>
+    <string name="brush_ink">Comic ink</string>
+    <string name="brush_screen">Comic dots</string>
+    <string name="brush_speed">Speed lines</string>
+    <string name="brush_lightning">Lightning</string>
+    <string name="brush_double">Double line</string>
+    <string name="brush_dotted">Dotted line</string>
+    <string name="brush_fire">Fire</string>
+    <string name="brush_galaxy">Galaxy</string>
+    <string name="brush_candy">Candy cane</string>
+    <string name="brush_snake">Rainbow snake 3D</string>
+    <string name="brush_anaglyph">3D glasses</string>
     <string name="brush_neon">Neon</string>
     <string name="brush_rainbow">Rainbow</string>
     <string name="brush_rainbow_neon">Rainbow neon</string>
@@ -277,6 +311,12 @@
     <string name="pattern_stripes">Stripes</string>
     <string name="pattern_dots">Dots</string>
     <string name="pattern_hearts">Hearts</string>
+    <string name="pattern_halftone">Comic dots</string>
+    <string name="pattern_zigzag">Zigzag</string>
+    <string name="pattern_burst">Action burst</string>
+    <string name="pattern_lava">Lava</string>
+    <string name="pattern_hologram">Hologram</string>
+    <string name="pattern_galaxy">Galaxy</string>
     <string name="sticker_text">Your own words</string>
     <string name="hue">Hue</string>
     <string name="play_undo">Oops, undo</string>
@@ -312,6 +352,9 @@
         <item>an alien tourist</item>
         <item>a penguin DJ</item>
         <item>a cloud with legs</item>
+        <item>a superhero with a cold</item>
+        <item>a sleepy ninja</item>
+        <item>a robot in love</item>
     </string-array>
     <string-array name="idea_what">
         <item>riding a skateboard</item>
@@ -324,6 +367,8 @@
         <item>learning to fly</item>
         <item>fixing a rocket</item>
         <item>dancing</item>
+        <item>saving the city</item>
+        <item>losing a cape in the wind</item>
     </string-array>
     <string-array name="idea_where">
         <item>on the moon</item>
@@ -446,5 +491,72 @@
         <item>Draw the line between the lips first, then the lips around it.</item>
         <item>Add eyebrows, ears between the eyes and the nose, and the chin.</item>
         <item>Add the hair above the outline of the head, and the neck. Then erase the helping lines.</item>
+    </string-array>
+    <string name="lesson_anime_eyes">Anime eyes</string>
+    <string-array name="lesson_anime_eyes_steps">
+        <item>Very lightly, draw a line across and one down the middle. The eyes go on the line across.</item>
+        <item>Draw the lower edge of both eyes, like two bowls. The thick lids will cover the top.</item>
+        <item>Add a large iris that touches the top of the eye, and a dark pupil in its middle.</item>
+        <item>Leave a big round light at the top and a small one below. They make the eye shine.</item>
+        <item>Draw a thick upper lid that ends in lashes, and only a thin line below the eye.</item>
+        <item>Add thin eyebrows and a sparkle. Then colour the iris darker at the top.</item>
+    </string-array>
+    <string name="lesson_gecko">Gecko, the night climber</string>
+    <string-array name="lesson_gecko_steps">
+        <item>Very lightly, draw a circle for the head with a line across, and a line down for the body.</item>
+        <item>Draw the head around the circle, wide like that of a gecko, and a small grin. Gaps in the lines are for things in front.</item>
+        <item>Add the big round goggles with their strap, and three fins on top.</item>
+        <item>Draw the scarf, the body and the arms. The hands touch the edge of the roof.</item>
+        <item>Draw the bent legs, with the knees up high and round toes.</item>
+        <item>Add the curled tail, and the end of the scarf flying in the wind.</item>
+        <item>Draw the roof, the moon and the stars. Then colour in your hero!</item>
+    </string-array>
+    <string name="lesson_comet">Comet, the sky racer</string>
+    <string-array name="lesson_comet_steps">
+        <item>Very lightly, draw a circle for the head with a line across, and a line down for the body.</item>
+        <item>Draw the mask with two shining eyes, a big smile, and the chin around them.</item>
+        <item>Draw the hair as one large cloud of curls around the head.</item>
+        <item>Draw the body, a belt, and a star on the chest.</item>
+        <item>Add the arms, one fist up in the sky, then the legs and boots.</item>
+        <item>Draw the cape behind everything, with waves along its lower edge.</item>
+        <item>Add stars and a trail of colours. Then colour in your hero!</item>
+    </string-array>
+    <string name="lesson_mecha">Ram, the giant robot</string>
+    <string-array name="lesson_mecha_steps">
+        <item>Draw a box with round corners. This is the head. Leave gaps at the top, where the horns will be.</item>
+        <item>Add a dark visor with two bright eyes, a crest, and the curled horns of a ram.</item>
+        <item>Draw the chest, wide at the top, with a round power core in the middle.</item>
+        <item>Add round shoulders, then the arms. They get wider towards the fists.</item>
+        <item>Draw the hips, the legs and the heavy feet.</item>
+        <item>Add the wings behind the shoulders. Then colour in your robot!</item>
+    </string-array>
+    <string name="lesson_witch">Star witch</string>
+    <string-array name="lesson_witch_steps">
+        <item>Very lightly, draw a circle, a line down, and a line across for the eyes, below the middle.</item>
+        <item>Draw the lower half of the face, with a small, pointed chin. Hair will cover the rest.</item>
+        <item>Put two large eyes on the line, with one eye width between them.</item>
+        <item>Add a tiny nose, a small mouth and thin eyebrows. Less is more here.</item>
+        <item>Draw the fringe in pointed locks, then the long hair on both sides.</item>
+        <item>Add the neck and the cloak, with a star that holds it.</item>
+        <item>Draw the bent hat with its wide brim. Then colour in your witch!</item>
+    </string-array>
+    <string name="lesson_swordsman">Storm swordsman</string>
+    <string-array name="lesson_swordsman_steps">
+        <item>Very lightly, draw a circle, a line down, and a line across for the eyes.</item>
+        <item>Draw the face with a strong jaw, and an ear on each side.</item>
+        <item>Draw the eyes lower and narrower than usual. That looks determined.</item>
+        <item>Add thick, slanted eyebrows, a small nose and a half smile.</item>
+        <item>Draw the hair in big spikes that all blow to one side, with a bolt of lightning in it.</item>
+        <item>Add the neck, the high collar and the coat.</item>
+        <item>Draw the handle of the sword over the shoulder. Then colour in your swordsman!</item>
+    </string-array>
+    <string name="lesson_fox">Fox spirit</string>
+    <string-array name="lesson_fox_steps">
+        <item>Draw the head: wide cheeks with points, and a small chin.</item>
+        <item>Add two tall ears, with a smaller shape inside each.</item>
+        <item>Draw the white cheeks and two shining eyes.</item>
+        <item>Add the nose, the mouth, and a flame on the forehead.</item>
+        <item>Draw the body with its fluffy chest and two front paws.</item>
+        <item>Add four tails with tips like flames. Then colour in your fox!</item>
     </string-array>
 </resources>

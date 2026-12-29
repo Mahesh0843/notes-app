@@ -23,6 +23,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -247,15 +249,18 @@ private fun StartDialog(onDismiss: () -> Unit, onStart: (PaintStart, name: Strin
                         onClick = { photo.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
                     ) { Emoji("📷") }
                 }
-                items(ColoringPage.entries) { page ->
-                    val name = stringResource(page.label())
-                    StartCard(name, onClick = { start(PaintStart.Page(page), name) }) {
-                        val sample by produceState<ImageBitmap?>(null) {
-                            value = withContext(Dispatchers.Default) {
-                                Picture(AndroidColor.WHITE, listOf(Layer(1, tiles = Tiles.of(page.toBitmap(1)))), 1).toBitmap(360).forCompose()
+                for ((title, pages) in listOf(R.string.heroes to true, R.string.more_pictures to false)) {
+                    heading(title)
+                    items(ColoringPage.entries.filter { it.isCharacter == pages }) { page ->
+                        val name = stringResource(page.label())
+                        StartCard(name, onClick = { start(PaintStart.Page(page), name) }) {
+                            val sample by produceState<ImageBitmap?>(null) {
+                                value = withContext(Dispatchers.Default) {
+                                    Picture(AndroidColor.WHITE, listOf(Layer(1, tiles = Tiles.of(page.toBitmap(1)))), 1).toBitmap(360).forCompose()
+                                }
                             }
+                            sample?.let { Image(it, null, Modifier.fillMaxSize()) }
                         }
-                        sample?.let { Image(it, null, Modifier.fillMaxSize()) }
                     }
                 }
             }
@@ -288,25 +293,32 @@ private fun LearnDialog(onDismiss: () -> Unit, onStart: (PaintStart, name: Strin
                         onClick = { photo.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
                     ) { Emoji("📷") }
                 }
-                items(DrawingLesson.entries) { lesson ->
-                    val name = stringResource(lesson.label())
-                    StartCard(
-                        name,
-                        onClick = {
-                            onDismiss()
-                            onStart(PaintStart.Lesson(lesson), name)
-                        },
-                    ) {
-                        val sample by produceState<ImageBitmap?>(null) {
-                            value = withContext(Dispatchers.Default) { lesson.toBitmap().scale(360, 240).forCompose() }
+                for ((title, characters) in listOf(R.string.heroes to true, R.string.first_steps to false)) {
+                    heading(title)
+                    items(DrawingLesson.entries.filter { it.isCharacter == characters }) { lesson ->
+                        val name = stringResource(lesson.label())
+                        StartCard(
+                            name,
+                            onClick = {
+                                onDismiss()
+                                onStart(PaintStart.Lesson(lesson), name)
+                            },
+                        ) {
+                            val sample by produceState<ImageBitmap?>(null) {
+                                value = withContext(Dispatchers.Default) { lesson.toBitmap().scale(360, 240).forCompose() }
+                            }
+                            sample?.let { Image(it, null, Modifier.fillMaxSize()) }
                         }
-                        sample?.let { Image(it, null, Modifier.fillMaxSize()) }
                     }
                 }
             }
         },
         confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
     )
+}
+
+private fun LazyGridScope.heading(title: Int) = item(span = { GridItemSpan(maxLineSpan) }) {
+    Text(stringResource(title), Modifier.padding(top = 8.dp).semantics { heading() }, style = MaterialTheme.typography.titleMedium)
 }
 
 @Composable

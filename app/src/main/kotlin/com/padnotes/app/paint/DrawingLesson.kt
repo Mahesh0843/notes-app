@@ -17,9 +17,10 @@ class LessonStep(val sketch: Boolean = false, val draw: Path.() -> Unit)
 
 /**
  * Pictures to draw step by step, from easy to hard. They are drawn on a sheet of 1200 by 800. Every step has a
- * sentence in the texts of the app. [key] is stored, so it must not change.
+ * sentence in the texts of the app. [key] is stored, so it must not change. Characters have a [figure], which has
+ * an example in colour.
  */
-enum class DrawingLesson(val key: String, vararg val steps: LessonStep) {
+enum class DrawingLesson(val key: String, private val figure: Figure?, private vararg val steps: LessonStep) {
     SHAPES(
         "shapes",
         LessonStep { for (y in listOf(90f, 150f, 210f)) line(150f, y, 1_050f, y) },
@@ -171,12 +172,25 @@ enum class DrawingLesson(val key: String, vararg val steps: LessonStep) {
             moveTo(401f, 345f); cubicTo(430f, 260f, 470f, 210f, 540f, 165f); cubicTo(620f, 230f, 740f, 220f, 799f, 345f)
             moveTo(520f, 618f); quadTo(525f, 690f, 440f, 725f); moveTo(680f, 618f); quadTo(675f, 690f, 760f, 725f)
         },
-    );
+    ),
+    ANIME_EYES("anime_eyes", Characters.EYES),
+    FOX("fox", Characters.FOX),
+    GECKO("gecko", Characters.GECKO),
+    COMET("comet", Characters.COMET),
+    MECHA("mecha", Characters.MECHA),
+    WITCH("witch", Characters.WITCH),
+    SWORDSMAN("swordsman", Characters.SWORDSMAN);
+
+    constructor(key: String, vararg steps: LessonStep) : this(key, null, *steps)
+
+    val stepCount = figure?.stepCount ?: steps.size
+    val isCharacter get() = figure != null
 
     /** What to draw in [step] stands out from what is already there. After the last step there is nothing left to show. */
     fun guide(step: Int): Bitmap? {
-        if (step !in steps.indices) return null
+        if (step !in 0 until stepCount) return null
         return sheet { canvas ->
+            figure?.drawStep(canvas, step, NOW, BEFORE)
             for ((i, part) in steps.withIndex()) {
                 // At the end the helping lines are erased.
                 if (i > step || (part.sketch && i < step && step == steps.lastIndex)) continue
@@ -186,7 +200,10 @@ enum class DrawingLesson(val key: String, vararg val steps: LessonStep) {
     }
 
     /** The finished picture. */
-    fun toBitmap(): Bitmap = sheet { canvas -> for (part in steps) if (!part.sketch) canvas.drawStep(part, Color.rgb(28, 27, 26), 6f) }
+    fun toBitmap(): Bitmap = sheet { canvas ->
+        figure?.drawColored(canvas)
+        for (part in steps) if (!part.sketch) canvas.drawStep(part, Color.rgb(28, 27, 26), 6f)
+    }
 
     private inline fun sheet(draw: (Canvas) -> Unit) = createBitmap(PAINTING_WIDTH, PAINTING_HEIGHT).also {
         val canvas = Canvas(it)

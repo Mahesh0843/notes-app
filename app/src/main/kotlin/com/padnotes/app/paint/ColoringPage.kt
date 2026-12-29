@@ -9,7 +9,6 @@ import android.graphics.RectF
 import androidx.core.graphics.createBitmap
 import androidx.core.graphics.withRotation
 import androidx.core.graphics.withSave
-import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.random.Random
 
@@ -156,7 +155,15 @@ enum class ColoringPage(private val draw: Sheet.() -> Unit) {
         dot(585f, 600f, 7f); dot(615f, 600f, 7f)
         for (x in listOf(120f, 1080f)) { box(x - 15, 600f, x + 15, 690f); path { moveTo(x - 80, 610f); lineTo(x, 430f); lineTo(x + 80, 610f); close() } }
         path { moveTo(560f, 290f); quadTo(590f, 250f, 600f, 285f); quadTo(610f, 250f, 640f, 290f) }
-    });
+    }),
+    GECKO({ Characters.GECKO.drawLines(canvas) }),
+    COMET({ Characters.COMET.drawLines(canvas) }),
+    MECHA({ Characters.MECHA.drawLines(canvas) }),
+    WITCH({ Characters.WITCH.drawLines(canvas) }),
+    SWORDSMAN({ Characters.SWORDSMAN.drawLines(canvas) }),
+    FOX({ Characters.FOX.drawLines(canvas) });
+
+    val isCharacter get() = ordinal >= GECKO.ordinal
 
     /** Black lines on a clear background, as large as a painting. [seed] changes the mandala. */
     fun toBitmap(seed: Int): Bitmap = createBitmap(PAINTING_WIDTH, PAINTING_HEIGHT).also {
@@ -184,16 +191,7 @@ enum class ColoringPage(private val draw: Sheet.() -> Unit) {
             shape(Path().apply { addRoundRect(RectF(l, t, r, b), round, round, Path.Direction.CW) }, true)
         fun line(x1: Float, y1: Float, x2: Float, y2: Float) = canvas.drawLine(x1, y1, x2, y2, outline)
         fun dot(x: Float, y: Float, r: Float) = canvas.drawCircle(x, y, r, solid)
-        fun star(x: Float, y: Float, r: Float) = path {
-            for (i in 0 until 10) {
-                val turn = Math.PI * i / 5 - Math.PI / 2
-                val length = if (i % 2 == 0) r else r * 0.45f
-                val px = x + (length * cos(turn)).toFloat()
-                val py = y + (length * sin(turn)).toFloat()
-                if (i == 0) moveTo(px, py) else lineTo(px, py)
-            }
-            close()
-        }
+        fun star(x: Float, y: Float, r: Float) = path { starPath(x, y, r) }
         fun ball(x: Float, y: Float) {
             circle(x, y, 60f)
             path { moveTo(x - 55, y - 20); quadTo(x, y + 20, x + 55, y - 20) }

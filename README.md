@@ -8,7 +8,8 @@ picture. A library with notebooks, folders, favourites and a trash. Notebooks ha
 of pages on blank, ruled, grid or dotted paper. Pen, highlighter, eraser and lasso, undo and redo, palm
 rejection and zoom. Settings for pen pressure, pen buttons and finger drawing. Every stroke is saved when the
 pen lifts.
-**Learn to draw** turns a photo into an outline to draw over, and teaches eight drawings step by step.
+**Learn to draw** turns a photo into an outline to draw over, and teaches fifteen drawings step by step, from an apple
+to superheroes and anime portraits.
 
 ## Get the APK
 
@@ -47,6 +48,20 @@ first, and **uninstalling erases your notes**. GitHub builds use a permanent key
 Actions secret named `DEBUG_KEYSTORE_BASE64`. Without it, every build gets a new key and the run shows a
 warning. The secret is an Android debug keystore, encoded as base64. Never commit it: this repository is
 public, and anyone with the key could sign an app that replaces yours.
+
+## Heroes and crazy pens checklist (0.10.0)
+
+1. **Learn to draw** > *New drawing*: under *Heroes and anime* are seven lessons, such as *Gecko, the night climber*.
+   Tap *Example* to see the finished picture in colour.
+2. **Play** > *New painting*: six of the characters are also there to colour in. Choose the paint tool (🎨) and try *Action
+   burst* behind a hero, and *Lava*, *Hologram* or *Galaxy* on a costume.
+3. Draw something, then use *⋮ > Crazy outline*, or 🤯 in Play, before you fill the background. Tell me if it takes longer than about a second.
+4. **Art studio** > *Brushes*: try the group *Comic and manga*, then *Fire*, *Galaxy*, *Candy cane*, *Rainbow snake 3D* and
+   *3D glasses*. Press lightly and hard with *Comic ink*. Tell me if any of them lags behind the pen.
+5. Open the colours and try the palettes, such as *Neon*, *Hero* and *Anime*.
+6. In the studio, *⋮ > Effects* has *Pop art*, *Heat vision* and *Swirl*.
+
+All characters were made for this app.
 
 ## Search checklist (milestone 6)
 

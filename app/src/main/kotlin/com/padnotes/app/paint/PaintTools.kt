@@ -15,7 +15,7 @@ enum class PaintTool {
 /** What the brush follows: the pen itself, or a shape between where it went down and where it is now. */
 enum class Guide { FREE, LINE, RECTANGLE, ELLIPSE }
 
-enum class FillPattern { PLAIN, RAINBOW, STRIPES, DOTS, HEARTS }
+enum class FillPattern { PLAIN, RAINBOW, STRIPES, DOTS, HEARTS, HALFTONE, ZIGZAG, BURST, LAVA, HOLOGRAM, GALAXY }
 
 data class PaintTools(
     val tool: PaintTool = PaintTool.BRUSH,

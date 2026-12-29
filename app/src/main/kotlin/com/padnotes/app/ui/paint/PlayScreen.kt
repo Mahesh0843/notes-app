@@ -48,6 +48,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.padnotes.app.R
+import com.padnotes.app.paint.CrazyOutline
 import com.padnotes.app.paint.FillPattern
 import com.padnotes.app.paint.PaintBrush
 import com.padnotes.app.paint.PaintTool
@@ -90,6 +91,7 @@ fun PlayScreen(viewModel: PaintViewModel, id: String, onBack: () -> Unit) = Pain
                     stringResource(R.string.play_magic_mirror) + ": " + stringResource(tools.symmetry.label()),
                     lit = tools.symmetry != Symmetry.NONE,
                 ) { viewModel.changeTools { copy(symmetry = Symmetry.entries[(symmetry.ordinal + 1) % Symmetry.entries.size]) } }
+                Toy("🤯", stringResource(R.string.crazy_outline), enabled = !state.busy) { viewModel.outline(CrazyOutline.entries.random()) }
                 Toy(
                     if (settings.playSounds) "🎵" else "🔇",
                     stringResource(if (settings.playSounds) R.string.play_sound_on else R.string.play_sound_off),

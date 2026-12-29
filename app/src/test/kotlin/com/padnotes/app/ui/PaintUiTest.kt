@@ -17,6 +17,9 @@ import android.view.View
 import android.view.ViewGroup
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasScrollToNodeAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -25,11 +28,13 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.core.graphics.createBitmap
 import androidx.lifecycle.ViewModelProvider
 import com.padnotes.app.MainActivity
 import com.padnotes.app.R
 import com.padnotes.app.paint.DrawingLesson
+import com.padnotes.app.paint.FillPattern
 import com.padnotes.app.paint.PaintBrush
 import com.padnotes.app.paint.PaintSurfaceView
 import com.padnotes.app.paint.PaintTool
@@ -107,6 +112,12 @@ class PaintUiTest {
     private fun spiral(x: Float, y: Float, r: Float) =
         Array(60) { i -> Pair(x + r * i / 60 * cos(i / 5f) * 0.67f, y + r * i / 60 * sin(i / 5f)) }
 
+    /** Only what is in view exists in a list that can be scrolled. */
+    private fun choose(name: String) {
+        compose.onNode(hasScrollToNodeAction() and hasAnyAncestor(isDialog())).performScrollToNode(hasText(name))
+        compose.onNodeWithText(name).performClick()
+    }
+
     private fun awaitIdle() = compose.waitUntil(20_000) { viewModel.open.value?.session?.busy == false }
 
     @Test
@@ -177,7 +188,7 @@ class PaintUiTest {
         val dialog = compose.onNode(isDialog()).captureToImage().asAndroidBitmap()
         File("build/screenshots/learn-start.png").outputStream().use { dialog.compress(Bitmap.CompressFormat.PNG, 100, it) }
         viewModel.changeTools { withBrush(PaintBrush.NEON).copy(symmetry = Symmetry.MANDALA) } // Left over from the studio
-        compose.onNodeWithText("Cat").performScrollTo().performClick()
+        choose("Cat")
         surface()
         awaitHelp()
         assertEquals(PaintBrush.PENCIL, viewModel.tools.value.brush)
@@ -262,7 +273,7 @@ class PaintUiTest {
         Thread.sleep(1_500)
         val dialog = compose.onNode(isDialog()).captureToImage().asAndroidBitmap()
         File("build/screenshots/play-start.png").outputStream().use { dialog.compress(Bitmap.CompressFormat.PNG, 100, it) }
-        compose.onNodeWithText("Cat").performScrollTo().performClick()
+        choose("Cat")
         surface()
         compose.onNodeWithContentDescription("Fill").performScrollTo().performClick()
         viewModel.setColor(0xFFFF8A00.toInt())
@@ -288,5 +299,69 @@ class PaintUiTest {
         compose.onNodeWithContentDescription("Wipe clean").performClick()
         assertTrue(picture.active.tiles.isEmpty)
         assertEquals(Color.WHITE, picture.toBitmap().getPixel(2_304 / 2, 1_536 / 4))
+    }
+
+    @Test
+    fun `drawing a hero with a crazy pen, colours and outline`() {
+        compose.onNodeWithText("✏️ Learn to draw").performClick()
+        compose.onNodeWithText("New drawing").performClick()
+        compose.onNodeWithText("Heroes and anime").assertExists()
+        choose("Gecko, the night climber")
+        surface()
+        awaitHelp()
+        compose.onNodeWithText("Step 1 of 7").assertExists()
+        repeat(3) { compose.onNodeWithText("Next").performClick() }
+        awaitHelp()
+        compose.onNodeWithContentDescription("Comic ink").performClick()
+        assertEquals(PaintBrush.INK, viewModel.tools.value.brush)
+        compose.onNodeWithContentDescription("Colour").performClick()
+        compose.onNodeWithText("Neon").performClick()
+        compose.onNodeWithContentDescription("Colour #39FF14").performClick()
+        assertEquals(0xFF39FF14.toInt(), viewModel.tools.value.color)
+        capture("learn-palette")
+        stroke(MotionEvent.TOOL_TYPE_STYLUS, *spiral(0.5f, 0.31f, 0.17f))
+        compose.onNodeWithText("Example").performClick()
+        val drawn = picture
+        compose.onNodeWithContentDescription("More").performClick()
+        compose.onNodeWithText("Crazy outline").performClick()
+        compose.onNodeWithText("Power flames").performClick()
+        awaitIdle()
+        assertNotEquals(drawn, picture)
+        capture("learn-hero")
+        compose.onNodeWithContentDescription("Undo").performClick()
+        assertEquals(drawn, picture)
+    }
+
+    @Test
+    fun `colouring in a character with crazy patterns`() {
+        compose.onNodeWithText("🦄 Play").performClick()
+        compose.onNodeWithText("New painting").performClick()
+        compose.waitForIdle()
+        choose("Star witch")
+        surface()
+        val before = picture
+        compose.onNodeWithContentDescription("Crazy outline").performClick()
+        awaitIdle()
+        assertNotEquals(before, picture)
+        compose.onNodeWithContentDescription("Oops, undo").performClick()
+        assertEquals(before, picture)
+        viewModel.changeTools { copy(tool = PaintTool.FILL, pattern = FillPattern.BURST, color = 0xFFFF2E88.toInt()) }
+        stroke(MotionEvent.TOOL_TYPE_FINGER, 0.05f to 0.05f)
+        awaitIdle()
+        viewModel.changeTools { copy(pattern = FillPattern.GALAXY) }
+        stroke(MotionEvent.TOOL_TYPE_FINGER, 0.5f to 0.31f) // The brim of the hat
+        awaitIdle()
+        for ((brush, y) in listOf(PaintBrush.FIRE to 0.2f, PaintBrush.LIGHTNING to 0.4f, PaintBrush.CANDY to 0.6f, PaintBrush.SNAKE to 0.8f)) {
+            viewModel.changeTools { withBrush(brush) }
+            stroke(MotionEvent.TOOL_TYPE_FINGER, 0.04f to y, 0.08f to y - 0.05f, 0.14f to y + 0.05f, 0.2f to y)
+        }
+        viewModel.changeTools { copy(tool = PaintTool.FILL) }
+        capture("play-character")
+        // With a background there is no space for an outline any more, and the app says so.
+        val full = picture
+        compose.onNodeWithContentDescription("Crazy outline").performClick()
+        awaitIdle()
+        assertEquals(full, picture)
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("no empty space", substring = true).fetchSemanticsNodes().isNotEmpty() }
     }
 }

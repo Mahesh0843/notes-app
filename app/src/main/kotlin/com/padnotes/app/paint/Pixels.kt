@@ -2,7 +2,9 @@ package com.padnotes.app.paint
 
 import java.util.stream.IntStream
 import kotlin.math.abs
+import kotlin.math.cos
 import kotlin.math.hypot
+import kotlin.math.sin
 
 /** Works on whole images as ARGB pixels, row by row. Nothing here needs Android. */
 class Pixels(val width: Int, val height: Int, val argb: IntArray = IntArray(width * height)) {
@@ -140,6 +142,16 @@ internal class IntStack {
     fun pop() = items[--size]
 }
 
+/** For each of four pictures, from its darkest to its brightest colour. */
+private val POP_COLORS = listOf(
+    intArrayOf(0xFF2B0A5E.toInt(), 0xFFFF2E88.toInt(), 0xFFFFB000.toInt(), 0xFFFFF04D.toInt()),
+    intArrayOf(0xFF06283D.toInt(), 0xFF0081FF.toInt(), 0xFFFF6B35.toInt(), 0xFF7DF9E9.toInt()),
+    intArrayOf(0xFF3D0C11.toInt(), 0xFF00A86B.toInt(), 0xFFB6F500.toInt(), 0xFFFF9BD2.toInt()),
+    intArrayOf(0xFF12122B.toInt(), 0xFF8B45FF.toInt(), 0xFF00E0C6.toInt(), 0xFFFF7A5C.toInt()),
+)
+private val HEAT_COLORS =
+    intArrayOf(0xFF0B0540.toInt(), 0xFF5A0FC8.toInt(), 0xFFE0218A.toInt(), 0xFFFF6A00.toInt(), 0xFFFFD400.toInt(), 0xFFFFFDE0.toInt())
+
 /** One-tap changes to a whole layer. */
 enum class Effect(val apply: (Pixels) -> Pixels) {
     BLUR({ it.blurred(8) }),
@@ -214,5 +226,48 @@ enum class Effect(val apply: (Pixels) -> Pixels) {
         }
     }),
     LINE_ART({ it.lineArt() }),
+
+    /** Four small copies, each in its own loud colours. */
+    POP_ART({ image ->
+        val halfWidth = image.width / 2
+        val halfHeight = image.height / 2
+        image.map { i, _ ->
+            val x = i % image.width
+            val y = i / image.width
+            val c = image.argb[minOf(y % halfHeight * 2, image.height - 1) * image.width + minOf(x % halfWidth * 2, image.width - 1)]
+            val alpha = c ushr 24
+            val light = (Pixels.luminance(c) * alpha + 255 * (255 - alpha)) / 255
+            POP_COLORS[y / halfHeight.coerceAtLeast(1) % 2 * 2 + x / halfWidth.coerceAtLeast(1) % 2][minOf(3, light / 64)]
+        }
+    }),
+
+    /** Dark is cold and blue, bright is hot and yellow, as in a heat camera. */
+    HEAT({ image ->
+        image.map { _, c ->
+            val at = Pixels.luminance(c) / 255f * (HEAT_COLORS.size - 1)
+            val from = HEAT_COLORS[at.toInt()]
+            val to = HEAT_COLORS[minOf(at.toInt() + 1, HEAT_COLORS.size - 1)]
+            val t = at - at.toInt()
+            fun channel(shift: Int) = ((from shr shift and 255) * (1 - t) + (to shr shift and 255) * t).toInt()
+            Pixels.argb(c ushr 24, channel(16), channel(8), channel(0))
+        }
+    }),
+
+    /** Stirred around the middle. */
+    SWIRL({ image ->
+        val middleX = image.width / 2f
+        val middleY = image.height / 2f
+        val reach = minOf(middleX, middleY)
+        image.map { i, c ->
+            val dx = i % image.width - middleX
+            val dy = i / image.width - middleY
+            val near = 1 - hypot(dx, dy) / reach
+            if (near <= 0) return@map c
+            val turn = near * near * 5
+            val x = (middleX + dx * cos(turn) - dy * sin(turn)).toInt().coerceIn(0, image.width - 1)
+            val y = (middleY + dx * sin(turn) + dy * cos(turn)).toInt().coerceIn(0, image.height - 1)
+            image.argb[y * image.width + x]
+        }
+    }),
     FLIP({ image -> image.map { i, _ -> image.argb[i / image.width * image.width + image.width - 1 - i % image.width] } }),
 }

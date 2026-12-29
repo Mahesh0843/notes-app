@@ -37,18 +37,18 @@ class LearnTest {
         val texts = ApplicationProvider.getApplicationContext<android.content.Context>().resources
         File("build/screenshots").mkdirs()
         for (lesson in DrawingLesson.entries) {
-            assertEquals(lesson.name, lesson.steps.size, texts.getStringArray(lesson.texts()).size)
+            assertEquals(lesson.name, lesson.stepCount, texts.getStringArray(lesson.texts()).size)
             val sheet = Bitmap.createBitmap(1_720, 1_160, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.LTGRAY) }
             val canvas = Canvas(sheet)
-            for (step in 0..lesson.steps.size) {
-                val image = lesson.guide(step) ?: lesson.toBitmap().also { assertEquals(lesson.steps.size, step) }
+            for (step in 0..lesson.stepCount) {
+                val image = lesson.guide(step) ?: lesson.toBitmap().also { assertEquals(lesson.stepCount, step) }
                 val left = 5 + step % 3 * 575
                 val top = 5 + step / 3 * 385
                 canvas.drawRect(left.toFloat(), top.toFloat(), left + 565f, top + 377f, android.graphics.Paint().apply { color = Color.WHITE })
                 canvas.drawBitmap(Bitmap.createScaledBitmap(image, 565, 377, true), left.toFloat(), top.toFloat(), null)
             }
             File("build/screenshots/lesson-${lesson.key}.png").outputStream().use { sheet.compress(Bitmap.CompressFormat.PNG, 100, it) }
-            assertNull(lesson.guide(lesson.steps.size))
+            assertNull(lesson.guide(lesson.stepCount))
         }
     }
 

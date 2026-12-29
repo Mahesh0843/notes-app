@@ -12,6 +12,7 @@ import android.graphics.RectF
 import android.graphics.Shader
 import androidx.core.graphics.createBitmap
 import androidx.core.graphics.withSave
+import androidx.core.graphics.withTranslation
 import kotlin.math.cos
 import kotlin.math.floor
 import kotlin.math.sin
@@ -144,6 +145,9 @@ class Painter(private val random: Random = Random.Default) {
                 hsv[2] = (hsv[2] + random.nextFloat() * 0.5f - 0.2f).coerceIn(0f, 1f)
                 return Color.HSVToColor(hsv)
             }
+            Coloring.FIRE -> return Color.HSVToColor(floatArrayOf(4 + 48 * random.nextFloat(), 0.95f, 1f))
+            Coloring.COSMOS -> return Color.HSVToColor(floatArrayOf(205 + 125 * random.nextFloat(), 0.85f, 0.35f + 0.6f * random.nextFloat()))
+            Coloring.CANDY -> return if ((dab.travelled / (style.size * 0.7f)).toInt() % 2 == 0) style.color else Color.WHITE
         }
     }
 
@@ -156,7 +160,7 @@ class Painter(private val random: Random = Random.Default) {
         val tip = style.brush.tip
         val glows = tip == Tip.NEON && marks % GLOW_EVERY == 0
         val reach = size * (if (glows) REACH else if (tip == Tip.STICKER) stickerReach else 0.75f) + 2
-        if (tip == Tip.ROUND || tip == Tip.SOFT || tip == Tip.NEON) {
+        if (tip in SAME_FROM_ALL_SIDES) {
             // The same from every side, so there is no need to turn it, which is slow.
             buffer.paint(atX - reach, atY - reach, atX + reach, atY + reach) { paintMark(it, atX, atY, size, angle, color, flow) }
             return
@@ -227,7 +231,47 @@ class Painter(private val random: Random = Random.Default) {
                 mark.color = FLOWER_MIDDLE
                 canvas.drawCircle(x, y, half * 0.32f, mark)
             }
-            Tip.STAR, Tip.HEART, Tip.SPARK, Tip.HAIR, Tip.LEAF, Tip.SNOWFLAKE -> canvas.withSave {
+            Tip.SCREEN -> {
+                // The dots stay where they are and get larger towards the middle of the stroke.
+                val cell = maxOf(style.size / 7, 5f)
+                var row = floor((y - half) / cell)
+                while (row * cell <= y + half) {
+                    var column = floor((x - half) / cell)
+                    while (column * cell <= x + half) {
+                        val dotX = (column + if (row.toInt() % 2 == 0) 0f else 0.5f) * cell
+                        val near = 1 - kotlin.math.hypot(dotX - x, row * cell - y) / half
+                        if (near > 0) canvas.drawCircle(dotX, row * cell, cell * minOf(0.44f, 0.1f + near * 0.6f), mark)
+                        column++
+                    }
+                    row++
+                }
+            }
+            Tip.RAILS -> canvas.withSave {
+                rotate(angle, x, y)
+                drawCircle(x, y - half * 0.8f, half * 0.2f, mark)
+                drawCircle(x, y + half * 0.8f, half * 0.2f, mark)
+            }
+            Tip.TUBE -> paintTube(canvas, x, y, half, angle, color)
+            Tip.ANAGLYPH -> {
+                canvas.drawCircle(x, y, half * 0.42f, mark)
+                // Below the line itself, wherever it goes.
+                mark.blendMode = BlendMode.DST_OVER
+                mark.color = CYAN
+                canvas.drawCircle(x - half * 0.7f, y - half * 0.2f, half * 0.42f, mark)
+                mark.color = RED
+                canvas.drawCircle(x + half * 0.7f, y + half * 0.2f, half * 0.42f, mark)
+            }
+            Tip.STARDUST -> {
+                canvas.drawBitmap(Textures.soft, null, RectF(x - half, y - half, x + half, y + half), mark)
+                if (marks % 3 != 0) return
+                mark.color = Color.WHITE
+                canvas.withTranslation(x + half * 0.6f * (size * 7 % 1 - 0.5f), y + half * 0.6f * (size * 13 % 1 - 0.5f)) {
+                    val star = size * (0.05f + 0.14f * (size * 29 % 1))
+                    scale(star, star)
+                    drawPath(Shapes.of(Tip.SPARK), mark)
+                }
+            }
+            Tip.STAR, Tip.HEART, Tip.SPARK, Tip.HAIR, Tip.LEAF, Tip.SNOWFLAKE, Tip.BOLT, Tip.STREAK, Tip.FLAME -> canvas.withSave {
                 translate(x, y)
                 rotate(angle)
                 scale(size, size)
@@ -275,6 +319,32 @@ class Painter(private val random: Random = Random.Default) {
     private fun lighten(color: Int) = Color.rgb(
         255 - (255 - Color.red(color)) / 6, 255 - (255 - Color.green(color)) / 6, 255 - (255 - Color.blue(color)) / 6,
     )
+
+    /**
+     * Narrow lanes across the direction of travel, so that each mark only paints over its own lane of the mark before
+     * it. The light comes from the upper left, whichever way the tube goes.
+     */
+    private fun paintTube(canvas: Canvas, x: Float, y: Float, half: Float, angle: Float, color: Int) {
+        val turn = Math.toRadians(angle.toDouble())
+        val acrossX = -sin(turn).toFloat()
+        val acrossY = cos(turn).toFloat()
+        for (i in 0 until LANES) {
+            val at = (i + 0.5f) / LANES * 2 - 1
+            // How much this side of the tube faces the light, from -1 to 1.
+            val facing = at * (acrossX * -0.5f + acrossY * -0.87f)
+            val shine = (1 - kotlin.math.abs(facing - 0.45f) * 5).coerceIn(0f, 1f)
+            val shade = shaded(color, (0.78f + facing * 0.5f - at * at * 0.2f).coerceIn(0.4f, 1f))
+            mark.color = Color.rgb(
+                (Color.red(shade) + (255 - Color.red(shade)) * shine * 0.75f).toInt(),
+                (Color.green(shade) + (255 - Color.green(shade)) * shine * 0.75f).toInt(),
+                (Color.blue(shade) + (255 - Color.blue(shade)) * shine * 0.75f).toInt(),
+            )
+            canvas.drawCircle(x + acrossX * at * half, y + acrossY * at * half, half * 1.5f / LANES, mark)
+        }
+    }
+
+    private fun shaded(color: Int, light: Float) =
+        Color.rgb((Color.red(color) * light).toInt(), (Color.green(color) * light).toInt(), (Color.blue(color) * light).toInt())
 
     /** Picks up paint under the brush and mixes it with the paint a little further on. */
     private inner class Smudge {
@@ -334,7 +404,11 @@ class Painter(private val random: Random = Random.Default) {
         /** It is wide and soft, so it needs far fewer marks than the line in its middle. */
         const val GLOW_EVERY = 4
         const val BRISTLES = 14
+        const val LANES = 13
         const val FLOWER_MIDDLE = 0xFFFFC93C.toInt()
+        val SAME_FROM_ALL_SIDES = setOf(Tip.ROUND, Tip.SOFT, Tip.NEON, Tip.STARDUST, Tip.ANAGLYPH)
+        val CYAN = Color.rgb(0, 224, 255)
+        val RED = Color.rgb(255, 32, 84)
         val SHADES = Random(7).let { r -> IntArray(BRISTLES) { r.nextInt(-38, 39) } }
         val SMOOTH = Paint(Paint.FILTER_BITMAP_FLAG)
     }
@@ -373,6 +447,30 @@ internal object Shapes {
         quadTo(0.32f, -0.03f, 0f, 0.02f)
         close()
     }
+    private val bolt = Path().apply {
+        // The end of one mark meets the start of the next.
+        val points = floatArrayOf(
+            -0.6f, -0.03f, -0.2f, -0.3f, -0.07f, 0.1f, 0.16f, -0.2f, 0.42f, -0.46f, 0.26f, -0.16f, 0.36f, 0.08f, 0.6f, -0.03f,
+            0.6f, 0.03f, 0.3f, 0.2f, 0.18f, -0.08f, -0.1f, 0.26f, -0.23f, -0.18f, -0.6f, 0.03f,
+        )
+        moveTo(points[0], points[1])
+        for (i in 2 until points.size step 2) lineTo(points[i], points[i + 1])
+        close()
+    }
+    private val streak = Path().apply {
+        moveTo(-0.7f, 0f)
+        quadTo(0f, -0.022f, 0.7f, 0f)
+        quadTo(0f, 0.022f, -0.7f, 0f)
+        close()
+    }
+    private val flame = Path().apply {
+        moveTo(0.04f, -0.62f)
+        cubicTo(0.1f, -0.3f, 0.36f, -0.12f, 0.28f, 0.16f)
+        cubicTo(0.2f, 0.42f, -0.2f, 0.42f, -0.28f, 0.16f)
+        cubicTo(-0.34f, -0.04f, -0.14f, -0.1f, -0.16f, -0.3f)
+        cubicTo(-0.04f, -0.26f, 0.06f, -0.4f, 0.04f, -0.62f)
+        close()
+    }
     private val snowflake = Path().apply {
         for (i in 0 until 6) {
             val turn = Math.PI * i / 3
@@ -395,6 +493,9 @@ internal object Shapes {
         Tip.LEAF -> leaf
         Tip.HAIR -> hair
         Tip.SNOWFLAKE -> snowflake
+        Tip.BOLT -> bolt
+        Tip.STREAK -> streak
+        Tip.FLAME -> flame
         else -> star
     }
 }

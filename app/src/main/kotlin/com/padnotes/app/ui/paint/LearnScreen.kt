@@ -136,6 +136,7 @@ private fun TopBar(
     val exporting by viewModel.exporting.collectAsStateWithLifecycle()
     val name = all?.find { it.id == painting.id }?.name.orEmpty()
     var menu by remember { mutableStateOf(false) }
+    var outlines by remember { mutableStateOf(false) }
     Row(
         Modifier.fillMaxWidth().padding(horizontal = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -160,6 +161,7 @@ private fun TopBar(
             Menu(
                 menu,
                 listOf(
+                    MenuItem(stringResource(R.string.crazy_outline)) { outlines = true },
                     MenuItem(stringResource(R.string.save_picture)) { viewModel.savePicture(name) },
                     MenuItem(stringResource(R.string.share_picture)) { viewModel.sharePicture(name) },
                     MenuItem(stringResource(R.string.save_timelapse)) { viewModel.saveTimelapse(name) },
@@ -167,6 +169,7 @@ private fun TopBar(
             ) { menu = false }
         }
     }
+    if (outlines) OutlineDialog({ outlines = false }, viewModel::outline)
 }
 
 @Composable
@@ -211,7 +214,7 @@ private fun Steps(at: Tracing.Lesson, onChange: (Tracing) -> Unit) = Row(
     horizontalArrangement = Arrangement.spacedBy(12.dp),
 ) {
     val texts = stringArrayResource(at.lesson.texts())
-    val last = at.lesson.steps.size
+    val last = at.lesson.stepCount
     val finished = at.step == last
     Column(Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite }) {
         Text(

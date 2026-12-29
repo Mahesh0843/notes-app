@@ -190,6 +190,11 @@ selected and recoloured, paintings are pixels on layers.
   list of earlier pictures that costs only the tiles that were painted, and saving can run in the background.
 - **Brushes** are data (`PaintBrush`): a tip, spacing, scatter, grain and where the colour comes from. `Painter` puts
   marks into a buffer, which is mixed into the layer when the pen lifts. The preview uses the same steps.
+- **Characters** (`Figure`, `Characters`) are shapes from back to front, each with a colour and the step in which it is
+  drawn. The same shapes give the lesson, the page to colour in and the example. They are original: this repository is
+  public, so it holds no characters that belong to somebody else.
+- **Outlines** around a drawing (`CrazyOutline`) are computed from how far each pixel is from the paint. An area that is
+  closed off by lines, such as a face, counts as painted.
 - **Files**: a folder for each painting with one PNG for every layer, a description, a preview and time-lapse frames.
   Changed layers get new files and the description is replaced last, so a crash never leaves a mixture.
 - **Time-lapse**: a small picture after each step, at most 400. When there are more, every second one is dropped.

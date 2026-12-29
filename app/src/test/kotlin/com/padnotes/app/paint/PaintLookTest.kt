@@ -7,7 +7,10 @@ import android.graphics.Paint
 import java.io.File
 import kotlin.math.sin
 import kotlin.random.Random
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -40,10 +43,10 @@ class PaintLookTest {
         val label = Paint().apply { textSize = 28f; color = Color.GRAY }
         val names = Picture.blank(Color.WHITE).toBitmap()
         PaintBrush.entries.filter { it.group != BrushGroup.TOOL }.forEachIndexed { i, brush ->
-            val x = 70f + i % 3 * 760
-            val y = 110f + i / 3 * 185
+            val x = 60f + i % 4 * 570
+            val y = 110f + i / 4 * 165
             val before = layer.tiles
-            layer = layer.stroke(StrokeStyle(brush, 0xFF1E6FD9.toInt(), brush.size), x, y)
+            layer = layer.stroke(StrokeStyle(brush, 0xFF1E6FD9.toInt(), brush.size), x, y, 430f, 40f)
             assertFalse(brush.name, layer.tiles.bytesBeyond(before) == 0L)
             Canvas(names).drawText(brush.name, x, y - 75, label)
         }
@@ -82,9 +85,9 @@ class PaintLookTest {
             val start = System.nanoTime()
             val done = effect.apply(Pixels(PAINTING_WIDTH, PAINTING_HEIGHT, layer.tiles.toPixels()))
             println("effect ${effect.name} ${(System.nanoTime() - start) / 1_000_000} ms")
-            val image = Picture(Color.WHITE, listOf(Layer(1, tiles = Tiles.of(done.argb))), 1).toBitmap(560)
-            canvas.drawBitmap(image, 5f + i % 4 * 575, 50f + i / 4 * 430, null)
-            canvas.drawText(effect.name, 10f + i % 4 * 575, 40f + i / 4 * 430, label)
+            val image = Picture(Color.WHITE, listOf(Layer(1, tiles = Tiles.of(done.argb))), 1).toBitmap(450)
+            canvas.drawBitmap(image, 5f + i % 5 * 460, 50f + i / 5 * 360, null)
+            canvas.drawText(effect.name, 10f + i % 5 * 460, 40f + i / 5 * 360, label)
         }
         save("effects", Picture(Color.LTGRAY, listOf(Layer(1, tiles = Tiles.of(sheet))), 1))
     }
@@ -93,9 +96,50 @@ class PaintLookTest {
     fun `every colouring page`() {
         val sheet = Bitmap.createBitmap(PAINTING_WIDTH, PAINTING_HEIGHT, Bitmap.Config.ARGB_8888)
         ColoringPage.entries.forEachIndexed { i, page ->
-            val image = Picture(Color.WHITE, listOf(Layer(1, tiles = Tiles.of(page.toBitmap(i)))), 1).toBitmap(750)
-            Canvas(sheet).drawBitmap(image, 10f + i % 3 * 765, 5f + i / 3 * 510, null)
+            val image = Picture(Color.WHITE, listOf(Layer(1, tiles = Tiles.of(page.toBitmap(i)))), 1).toBitmap(560)
+            Canvas(sheet).drawBitmap(image, 5f + i % 4 * 575, 5f + i / 4 * 380, null)
         }
         save("coloring", Picture(Color.LTGRAY, listOf(Layer(1, tiles = Tiles.of(sheet))), 1))
+    }
+
+    @Test
+    fun `every pattern`() {
+        val sheet = Bitmap.createBitmap(PAINTING_WIDTH, PAINTING_HEIGHT, Bitmap.Config.ARGB_8888)
+        FillPattern.entries.forEachIndexed { i, pattern ->
+            val image = Picture.blank(Color.WHITE).fill(10, 10, 0xFFFF2E88.toInt(), 1f, pattern).toBitmap(560)
+            assertTrue(pattern.name, (0 until 370 step 10).any { image.getPixel(100, it) != Color.WHITE })
+            Canvas(sheet).drawBitmap(image, 5f + i % 4 * 575, 5f + i / 4 * 380, null)
+        }
+        save("patterns", Picture(Color.LTGRAY, listOf(Layer(1, tiles = Tiles.of(sheet))), 1))
+    }
+
+    @Test
+    fun `every crazy outline goes around the drawing and leaves the drawing itself alone`() {
+        val sheet = Bitmap.createBitmap(PAINTING_WIDTH, PAINTING_HEIGHT, Bitmap.Config.ARGB_8888)
+        // Closed lines around a middle that is still empty, as in a drawing that is not coloured in yet.
+        val drawing = Bitmap.createBitmap(PAINTING_WIDTH, PAINTING_HEIGHT, Bitmap.Config.ARGB_8888)
+        Canvas(drawing).run {
+            scale(0.7f, 0.7f, 1_152f, 768f)
+            drawBitmap(ColoringPage.FOX.toBitmap(1), 0f, 0f, null)
+        }
+        val before = Picture(Color.WHITE, listOf(Layer(1, tiles = Tiles.of(drawing))), 1)
+        val face = before.toBitmap().getPixel(1_152, 300 + 768 / 4)
+        CrazyOutline.entries.forEachIndexed { i, outline ->
+            val start = System.nanoTime()
+            val after = before.with(outline, 0xFFFF2E88.toInt())
+            println("outline ${outline.name} ${(System.nanoTime() - start) / 1_000_000} ms")
+            val image = after.toBitmap()
+            assertTrue(outline.name, (0 until 300).any { image.getPixel(1_152 - 200, it) != Color.WHITE || image.getPixel(it * 2, 700) != Color.WHITE })
+            assertEquals(outline.name, face, image.getPixel(1_152, 300 + 768 / 4))
+            assertEquals(outline.name, Color.WHITE, image.getPixel(5, 5))
+            Canvas(sheet).drawBitmap(after.toBitmap(740), 10f + i % 3 * 765, 5f + i / 3 * 510, null)
+        }
+        save("outlines", Picture(Color.LTGRAY, listOf(Layer(1, tiles = Tiles.of(sheet))), 1))
+        val empty = Picture.blank(Color.WHITE)
+        val full = empty.fill(10, 10, Color.BLUE, 1f, FillPattern.PLAIN)
+        for (outline in CrazyOutline.entries) {
+            assertSame(empty, empty.with(outline, Color.RED))
+            assertSame(full, full.with(outline, Color.RED))
+        }
     }
 }

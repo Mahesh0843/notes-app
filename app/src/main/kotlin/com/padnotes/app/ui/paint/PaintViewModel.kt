@@ -10,6 +10,7 @@ import com.padnotes.app.R
 import com.padnotes.app.data.SettingsRepository
 import com.padnotes.app.editor.ButtonAction
 import com.padnotes.app.paint.ColoringPage
+import com.padnotes.app.paint.CrazyOutline
 import com.padnotes.app.paint.DrawingLesson
 import com.padnotes.app.paint.Effect
 import com.padnotes.app.paint.FillPattern
@@ -200,6 +201,13 @@ class PaintViewModel @Inject constructor(
 
     fun apply(effect: Effect) = work { it.with(effect) }
 
+    fun outline(outline: CrazyOutline) {
+        val color = tools.value.color or Color.BLACK
+        work { before ->
+            before.with(outline, color).also { if (it === before) notice.value = Notice(R.string.outline_no_space) }
+        }
+    }
+
     fun mergeDown() = work { it.mergeDown() }
 
     fun importPhoto(uri: Uri) = work { picture ->
@@ -370,7 +378,7 @@ class PaintViewModel @Inject constructor(
 }
 
 internal val LEARN_BRUSHES = listOf(
-    "✏️" to PaintBrush.PENCIL, "🖊️" to PaintBrush.PEN, "🖍️" to PaintBrush.CRAYON, "🖌️" to PaintBrush.WATERCOLOR,
+    "✏️" to PaintBrush.PENCIL, "🖊️" to PaintBrush.PEN, "🖍️" to PaintBrush.CRAYON, "🖌️" to PaintBrush.WATERCOLOR, "✒️" to PaintBrush.INK,
 )
 
 /** A plain pencil, without what the studio may have left behind. */
@@ -388,11 +396,13 @@ internal val PLAY_BRUSHES = listOf(
     "🖍️" to PaintBrush.CRAYON, "🌈" to PaintBrush.RAINBOW, "💡" to PaintBrush.RAINBOW_NEON, "✨" to PaintBrush.GLITTER,
     "⭐" to PaintBrush.STARS, "💖" to PaintBrush.HEARTS, "🔮" to PaintBrush.BUBBLES, "🌸" to PaintBrush.FLOWERS,
     "🍃" to PaintBrush.LEAVES, "❄️" to PaintBrush.SNOW, "🐻" to PaintBrush.FUR, "👾" to PaintBrush.PIXELS,
-    "💨" to PaintBrush.SPRAY, "🦄" to PaintBrush.STICKER,
+    "💨" to PaintBrush.SPRAY, "🔥" to PaintBrush.FIRE, "⚡" to PaintBrush.LIGHTNING, "🌌" to PaintBrush.GALAXY, "🍭" to PaintBrush.CANDY,
+    "🐍" to PaintBrush.SNAKE, "🕶️" to PaintBrush.ANAGLYPH, "💥" to PaintBrush.SCREEN, "🏎️" to PaintBrush.SPEED, "🦄" to PaintBrush.STICKER,
 )
 
 internal val PLAY_COLORS = listOf(
     0xFFFF3B3B, 0xFFFF8A00, 0xFFFFD60A, 0xFF34C759, 0xFF00C2D1, 0xFF2F7BFF, 0xFF8B45FF, 0xFFFF4FB8, 0xFF8D5A34, 0xFF1C1B1A, 0xFFFFFFFF,
+    0xFFC6FF00, 0xFF39FF14, 0xFF00FFA3, 0xFF00E5FF, 0xFFD500F9, 0xFFFF00C8,
 ).map { it.toInt() }
 
 internal val STICKERS = listOf(

@@ -8,9 +8,13 @@ import android.graphics.Color
 import android.graphics.LinearGradient
 import android.graphics.Matrix
 import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.RadialGradient
 import android.graphics.Shader
 import androidx.core.graphics.createBitmap
+import androidx.core.graphics.withRotation
 import androidx.core.graphics.withTranslation
+import kotlin.random.Random
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
@@ -135,6 +139,62 @@ private fun FillPattern.paint(chosen: Int) = Paint(Paint.ANTI_ALIAS_FLAG).also {
         FillPattern.STRIPES -> paint.shader = LinearGradient(
             0f, 0f, 36f, 36f, intArrayOf(chosen, chosen, light, light), floatArrayOf(0f, 0.5f, 0.5f, 1f), Shader.TileMode.REPEAT,
         )
+        FillPattern.HALFTONE -> paint.shader = sheet { canvas ->
+            canvas.drawColor(light)
+            for (row in 0..SHEET_HEIGHT / 22) for (column in 0..SHEET_WIDTH / 22) {
+                canvas.drawCircle(column * 22f + row % 2 * 11, row * 22f, 2f + 11f * row * 22 / SHEET_HEIGHT, paint)
+            }
+        }
+        FillPattern.ZIGZAG -> {
+            val tile = createBitmap(80, 60)
+            val line = Path().apply { moveTo(-20f, 40f); for (i in 0..3) lineTo(-20f + 40 * (i + 1), if (i % 2 == 0) 10f else 40f) }
+            val pen = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = chosen; style = Paint.Style.STROKE; strokeWidth = 20f }
+            Canvas(tile).run {
+                drawColor(light)
+                for (y in listOf(-60f, 0f, 60f)) withTranslation(0f, y) { drawPath(line, pen) }
+            }
+            paint.shader = BitmapShader(tile, Shader.TileMode.REPEAT, Shader.TileMode.REPEAT)
+        }
+        // Lines that rush towards the middle, as behind a hero.
+        FillPattern.BURST -> paint.shader = sheet { canvas ->
+            val random = Random(5)
+            canvas.drawColor(light)
+            var turn = 0f
+            while (turn < 360) {
+                val width = 1.5f + random.nextFloat() * 5
+                canvas.withRotation(turn, SHEET_WIDTH / 2f, SHEET_HEIGHT / 2f) {
+                    val inner = SHEET_WIDTH / 2f + 110 + random.nextFloat() * 160
+                    drawPath(
+                        Path().apply { moveTo(inner, SHEET_HEIGHT / 2f); lineTo(inner + 900, SHEET_HEIGHT / 2f - width * 8); lineTo(inner + 900, SHEET_HEIGHT / 2f + width * 8); close() },
+                        paint,
+                    )
+                }
+                turn += width + 2
+            }
+        }
+        FillPattern.LAVA -> paint.shader = LinearGradient(
+            0f, 0f, 120f, 520f,
+            intArrayOf(0xFFFFF06A.toInt(), 0xFFFFA51F.toInt(), 0xFFF23A1D.toInt(), 0xFF7A0C2E.toInt(), 0xFFF23A1D.toInt(), 0xFFFFA51F.toInt(), 0xFFFFF06A.toInt()),
+            null, Shader.TileMode.REPEAT,
+        )
+        FillPattern.HOLOGRAM -> paint.shader = LinearGradient(
+            0f, 0f, 420f, 260f,
+            intArrayOf(0xFF9CF6FF.toInt(), 0xFFC9A7FF.toInt(), 0xFFFFFFFF.toInt(), 0xFFFFA6DD.toInt(), 0xFFFFF3A0.toInt(), 0xFFA5FFC9.toInt(), 0xFF9CF6FF.toInt()),
+            null, Shader.TileMode.REPEAT,
+        )
+        FillPattern.GALAXY -> paint.shader = sheet { canvas ->
+            val random = Random(11)
+            canvas.drawColor(0xFF120A33.toInt())
+            repeat(26) {
+                val x = random.nextFloat() * SHEET_WIDTH
+                val y = random.nextFloat() * SHEET_HEIGHT
+                val r = 120 + random.nextFloat() * 220
+                val cloud = Color.HSVToColor(130, floatArrayOf(200 + 130 * random.nextFloat(), 0.85f, 0.95f))
+                canvas.drawCircle(x, y, r, Paint().apply { shader = RadialGradient(x, y, r, cloud, cloud and 0xFFFFFF, Shader.TileMode.CLAMP) })
+            }
+            val star = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE }
+            repeat(420) { canvas.drawCircle(random.nextFloat() * SHEET_WIDTH, random.nextFloat() * SHEET_HEIGHT, 0.6f + 1.8f * random.nextFloat(), star) }
+        }
         FillPattern.DOTS, FillPattern.HEARTS -> {
             val side = 72
             val tile = createBitmap(side, side)
@@ -153,6 +213,33 @@ private fun FillPattern.paint(chosen: Int) = Paint(Paint.ANTI_ALIAS_FLAG).also {
             paint.shader = BitmapShader(tile, Shader.TileMode.REPEAT, Shader.TileMode.REPEAT)
         }
     }
+}
+
+private const val SHEET_WIDTH = PAINTING_WIDTH / 2
+private const val SHEET_HEIGHT = PAINTING_HEIGHT / 2
+
+/** A pattern that covers the whole painting once, drawn at half its size. */
+private inline fun sheet(draw: (Canvas) -> Unit): Shader {
+    val image = createBitmap(SHEET_WIDTH, SHEET_HEIGHT)
+    draw(Canvas(image))
+    return BitmapShader(image, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).apply {
+        filterMode = BitmapShader.FILTER_MODE_LINEAR
+        setLocalMatrix(Matrix().apply { setScale(2f, 2f) })
+    }
+}
+
+/**
+ * An outline around everything that is visible. It goes below the paint of the active layer. The same picture if there
+ * is nothing to go around, or no space left to do so.
+ */
+fun Picture.with(outline: CrazyOutline, color: Int): Picture {
+    val seen = IntArray(PAINTING_WIDTH * PAINTING_HEIGHT)
+    copy(paper = 0).toBitmap().getPixels(seen, 0, PAINTING_WIDTH, 0, 0, PAINTING_WIDTH, PAINTING_HEIGHT)
+    val around = Pixels(PAINTING_WIDTH, PAINTING_HEIGHT, seen).around(outline, color)
+    if (around.argb.none { it ushr 24 > 0 }) return this
+    val result = Tiles.of(around.argb).toBitmap()
+    active.tiles.draw(Canvas(result), null)
+    return withPixels(Tiles.of(result))
 }
 
 fun Picture.with(effect: Effect): Picture {

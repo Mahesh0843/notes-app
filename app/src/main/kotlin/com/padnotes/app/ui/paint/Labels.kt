@@ -4,6 +4,7 @@ import androidx.annotation.ArrayRes
 import androidx.annotation.StringRes
 import com.padnotes.app.R
 import com.padnotes.app.paint.ColoringPage
+import com.padnotes.app.paint.CrazyOutline
 import com.padnotes.app.paint.DrawingLesson
 import com.padnotes.app.paint.Effect
 import com.padnotes.app.paint.FillPattern
@@ -32,6 +33,18 @@ internal fun PaintBrush.label() = when (this) {
     PaintBrush.WATERCOLOR -> R.string.brush_watercolor
     PaintBrush.AIRBRUSH -> R.string.brush_airbrush
     PaintBrush.SPRAY -> R.string.brush_spray
+    PaintBrush.CHALK -> R.string.brush_chalk
+    PaintBrush.INK -> R.string.brush_ink
+    PaintBrush.SCREEN -> R.string.brush_screen
+    PaintBrush.SPEED -> R.string.brush_speed
+    PaintBrush.LIGHTNING -> R.string.brush_lightning
+    PaintBrush.DOUBLE -> R.string.brush_double
+    PaintBrush.DOTTED -> R.string.brush_dotted
+    PaintBrush.FIRE -> R.string.brush_fire
+    PaintBrush.GALAXY -> R.string.brush_galaxy
+    PaintBrush.CANDY -> R.string.brush_candy
+    PaintBrush.SNAKE -> R.string.brush_snake
+    PaintBrush.ANAGLYPH -> R.string.brush_anaglyph
     PaintBrush.NEON -> R.string.brush_neon
     PaintBrush.RAINBOW -> R.string.brush_rainbow
     PaintBrush.RAINBOW_NEON -> R.string.brush_rainbow_neon
@@ -74,6 +87,32 @@ internal fun FillPattern.label() = when (this) {
     FillPattern.STRIPES -> R.string.pattern_stripes
     FillPattern.DOTS -> R.string.pattern_dots
     FillPattern.HEARTS -> R.string.pattern_hearts
+    FillPattern.HALFTONE -> R.string.pattern_halftone
+    FillPattern.ZIGZAG -> R.string.pattern_zigzag
+    FillPattern.BURST -> R.string.pattern_burst
+    FillPattern.LAVA -> R.string.pattern_lava
+    FillPattern.HOLOGRAM -> R.string.pattern_hologram
+    FillPattern.GALAXY -> R.string.pattern_galaxy
+}
+
+@StringRes
+internal fun CrazyOutline.label() = when (this) {
+    CrazyOutline.STICKER -> R.string.outline_sticker
+    CrazyOutline.RAINBOW -> R.string.outline_rainbow
+    CrazyOutline.NEON -> R.string.outline_neon
+    CrazyOutline.POWER -> R.string.outline_power
+    CrazyOutline.DOTS -> R.string.outline_dots
+}
+
+@StringRes
+internal fun Palette.label() = when (this) {
+    Palette.BASIC -> R.string.palette_basic
+    Palette.NEON -> R.string.palette_neon
+    Palette.HERO -> R.string.palette_hero
+    Palette.ANIME -> R.string.palette_anime
+    Palette.FIRE -> R.string.palette_fire
+    Palette.ICE -> R.string.palette_ice
+    Palette.GALAXY -> R.string.palette_galaxy
 }
 
 @StringRes
@@ -99,6 +138,9 @@ internal fun Effect.label() = when (this) {
     Effect.GLITCH -> R.string.effect_glitch
     Effect.COMIC -> R.string.effect_comic
     Effect.LINE_ART -> R.string.effect_line_art
+    Effect.POP_ART -> R.string.effect_pop_art
+    Effect.HEAT -> R.string.effect_heat
+    Effect.SWIRL -> R.string.effect_swirl
     Effect.FLIP -> R.string.effect_flip
 }
 
@@ -112,6 +154,12 @@ internal fun ColoringPage.label() = when (this) {
     ColoringPage.ROBOT -> R.string.coloring_robot
     ColoringPage.GARDEN -> R.string.coloring_garden
     ColoringPage.CASTLE -> R.string.coloring_castle
+    ColoringPage.GECKO -> R.string.lesson_gecko
+    ColoringPage.COMET -> R.string.lesson_comet
+    ColoringPage.MECHA -> R.string.lesson_mecha
+    ColoringPage.WITCH -> R.string.lesson_witch
+    ColoringPage.SWORDSMAN -> R.string.lesson_swordsman
+    ColoringPage.FOX -> R.string.lesson_fox
 }
 
 @StringRes
@@ -131,6 +179,13 @@ internal fun DrawingLesson.label() = when (this) {
     DrawingLesson.CAT -> R.string.lesson_cat
     DrawingLesson.BIRD -> R.string.lesson_bird
     DrawingLesson.FACE -> R.string.lesson_face
+    DrawingLesson.ANIME_EYES -> R.string.lesson_anime_eyes
+    DrawingLesson.GECKO -> R.string.lesson_gecko
+    DrawingLesson.COMET -> R.string.lesson_comet
+    DrawingLesson.MECHA -> R.string.lesson_mecha
+    DrawingLesson.WITCH -> R.string.lesson_witch
+    DrawingLesson.SWORDSMAN -> R.string.lesson_swordsman
+    DrawingLesson.FOX -> R.string.lesson_fox
 }
 
 /** One sentence for each step. */
@@ -144,4 +199,11 @@ internal fun DrawingLesson.texts() = when (this) {
     DrawingLesson.CAT -> R.array.lesson_cat_steps
     DrawingLesson.BIRD -> R.array.lesson_bird_steps
     DrawingLesson.FACE -> R.array.lesson_face_steps
+    DrawingLesson.ANIME_EYES -> R.array.lesson_anime_eyes_steps
+    DrawingLesson.GECKO -> R.array.lesson_gecko_steps
+    DrawingLesson.COMET -> R.array.lesson_comet_steps
+    DrawingLesson.MECHA -> R.array.lesson_mecha_steps
+    DrawingLesson.WITCH -> R.array.lesson_witch_steps
+    DrawingLesson.SWORDSMAN -> R.array.lesson_swordsman_steps
+    DrawingLesson.FOX -> R.array.lesson_fox_steps
 }
