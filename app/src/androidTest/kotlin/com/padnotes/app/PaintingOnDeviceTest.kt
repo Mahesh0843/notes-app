@@ -12,12 +12,17 @@ import android.view.InputDevice
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasScrollToNodeAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.lifecycle.ViewModelProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -221,7 +226,9 @@ class PaintingOnDeviceTest {
     fun playWithTwoFingersAndComeBack() {
         compose.onNodeWithText("Play", substring = true).performClick()
         compose.onNodeWithText("New painting").performClick()
-        compose.onNodeWithText("Castle").performScrollTo().performClick()
+        // Only what is in view exists in a list that can be scrolled.
+        compose.onNode(hasScrollToNodeAction() and hasAnyAncestor(isDialog())).performScrollToNode(hasText("Castle"))
+        compose.onNodeWithText("Castle").performClick()
         surface0 = surface()
         compose.waitForIdle()
         viewModel.setColor(Color.RED)
