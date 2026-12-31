@@ -172,9 +172,10 @@ enum class ColoringPage(private val draw: Sheet.() -> Unit) {
     val isCharacter get() = ordinal >= GECKO.ordinal
 
     /** Black lines on a clear background, as large as a painting. [seed] changes the mandala. */
-    fun toBitmap(seed: Int): Bitmap = createBitmap(PAINTING_WIDTH, PAINTING_HEIGHT).also {
+    /** A preview with a small [width] is drawn small, as each full sheet takes 14 MB. */
+    fun toBitmap(seed: Int, width: Int = PAINTING_WIDTH): Bitmap = createBitmap(width, width * PAINTING_HEIGHT / PAINTING_WIDTH).also {
         val canvas = Canvas(it)
-        canvas.scale(PAINTING_WIDTH / 1_200f, PAINTING_HEIGHT / 800f)
+        canvas.scale(it.width / 1_200f, it.height / 800f)
         Sheet(canvas, Random(seed)).draw()
     }
 

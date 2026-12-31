@@ -205,15 +205,15 @@ enum class DrawingLesson(val key: String, private val figure: Figure?, private v
         }
     }
 
-    /** The finished picture. */
-    fun toBitmap(): Bitmap = sheet { canvas ->
+    /** The finished picture. A preview with a small [width] is drawn small, as each full sheet takes 14 MB. */
+    fun toBitmap(width: Int = PAINTING_WIDTH): Bitmap = sheet(width) { canvas ->
         figure?.drawColored(canvas)
         for (part in steps) if (!part.sketch) canvas.drawStep(part, Color.rgb(28, 27, 26), 6f)
     }
 
-    private inline fun sheet(draw: (Canvas) -> Unit) = createBitmap(PAINTING_WIDTH, PAINTING_HEIGHT).also {
+    private inline fun sheet(width: Int = PAINTING_WIDTH, draw: (Canvas) -> Unit) = createBitmap(width, width * PAINTING_HEIGHT / PAINTING_WIDTH).also {
         val canvas = Canvas(it)
-        canvas.scale(PAINTING_WIDTH / 1_200f, PAINTING_HEIGHT / 800f)
+        canvas.scale(it.width / 1_200f, it.height / 800f)
         draw(canvas)
     }
 

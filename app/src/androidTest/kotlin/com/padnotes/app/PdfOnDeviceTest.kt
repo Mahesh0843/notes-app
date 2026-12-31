@@ -7,6 +7,7 @@ import android.graphics.Color
 import android.graphics.pdf.PdfRenderer
 import android.os.Debug
 import android.os.ParcelFileDescriptor
+import android.util.Log
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.core.content.FileProvider
 import androidx.lifecycle.ViewModelProvider
@@ -121,6 +122,7 @@ class PdfOnDeviceTest {
         val last = hand.screenshot("pdf-4-last")
         assertTrue("the last page is not shown", last.at(squareX(99) * units + 20, middle) < 0.1f)
         assertTrue("another page shows through", last.at(left, middle) > 0.9f)
+        Log.i("PadNotesTest", "memory while leafing: $most MB")
         assertTrue("$most MB of memory", most in 1..400)
 
         val database = openPadDatabase(context)

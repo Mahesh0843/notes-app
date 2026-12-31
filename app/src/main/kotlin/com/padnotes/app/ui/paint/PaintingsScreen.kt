@@ -1,7 +1,6 @@
 package com.padnotes.app.ui.paint
 
 import android.graphics.BitmapFactory
-import android.graphics.Color as AndroidColor
 import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -60,7 +59,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.core.graphics.scale
 import com.padnotes.app.R
 import com.padnotes.app.paint.ColoringPage
 import com.padnotes.app.paint.DrawingLesson
@@ -68,9 +66,6 @@ import com.padnotes.app.paint.PAINTING_HEIGHT
 import com.padnotes.app.paint.PAINTING_WIDTH
 import com.padnotes.app.paint.PaintingInfo
 import com.padnotes.app.paint.PaintingKind
-import com.padnotes.app.paint.Picture
-import com.padnotes.app.paint.Tiles
-import com.padnotes.app.paint.Layer
 import com.padnotes.app.ui.common.ConfirmDialog
 import com.padnotes.app.ui.common.Menu
 import com.padnotes.app.ui.common.MenuItem
@@ -255,9 +250,7 @@ private fun StartDialog(onDismiss: () -> Unit, onStart: (PaintStart, name: Strin
                         val name = stringResource(page.label())
                         StartCard(name, onClick = { start(PaintStart.Page(page), name) }) {
                             val sample by produceState<ImageBitmap?>(null) {
-                                value = withContext(Dispatchers.Default) {
-                                    Picture(AndroidColor.WHITE, listOf(Layer(1, tiles = Tiles.of(page.toBitmap(1)))), 1).toBitmap(360).forCompose()
-                                }
+                                value = withContext(Dispatchers.Default) { page.toBitmap(1, width = 360).forCompose() }
                             }
                             sample?.let { Image(it, null, Modifier.fillMaxSize()) }
                         }
@@ -305,7 +298,7 @@ private fun LearnDialog(onDismiss: () -> Unit, onStart: (PaintStart, name: Strin
                             },
                         ) {
                             val sample by produceState<ImageBitmap?>(null) {
-                                value = withContext(Dispatchers.Default) { lesson.toBitmap().scale(360, 240).forCompose() }
+                                value = withContext(Dispatchers.Default) { lesson.toBitmap(width = 360).forCompose() }
                             }
                             sample?.let { Image(it, null, Modifier.fillMaxSize()) }
                         }
