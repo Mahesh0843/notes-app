@@ -8,7 +8,7 @@ picture. A library with notebooks, folders, favourites and a trash. Notebooks ha
 of pages on blank, ruled, grid or dotted paper. Pen, highlighter, eraser and lasso, undo and redo, palm
 rejection and zoom. Settings for pen pressure, pen buttons and finger drawing. Every stroke is saved when the
 pen lifts.
-**Learn to draw** turns a photo into an outline to draw over, and teaches fifteen drawings step by step, from an apple
+**Learn to draw** turns a photo into an outline to draw over, and teaches twenty-one drawings step by step, from an apple
 to superheroes and anime portraits.
 
 ## Get the APK
@@ -49,11 +49,12 @@ Actions secret named `DEBUG_KEYSTORE_BASE64`. Without it, every build gets a new
 warning. The secret is an Android debug keystore, encoded as base64. Never commit it: this repository is
 public, and anyone with the key could sign an app that replaces yours.
 
-## Heroes and crazy pens checklist (0.10.0)
+## Heroes and crazy pens checklist (0.10.0 and 0.11.0)
 
-1. **Learn to draw** > *New drawing*: under *Heroes and anime* are seven lessons, such as *Gecko, the night climber*.
+1. **Learn to draw** > *New drawing*: under *Heroes and anime* are thirteen lessons, such as *Gecko, the night climber*. New in
+   0.11.0: *Jelly*, *Baron Cactus*, *Zip, the hummingbird*, *Owl ninja*, *Cloud dragon* and *Sky pilot*.
    Tap *Example* to see the finished picture in colour.
-2. **Play** > *New painting*: six of the characters are also there to colour in. Choose the paint tool (🎨) and try *Action
+2. **Play** > *New painting*: twelve of the characters are also there to colour in. Choose the paint tool (🎨) and try *Action
    burst* behind a hero, and *Lava*, *Hologram* or *Galaxy* on a costume.
 3. Draw something, then use *⋮ > Crazy outline*, or 🤯 in Play, before you fill the background. Tell me if it takes longer than about a second.
 4. **Art studio** > *Brushes*: try the group *Comic and manga*, then *Fire*, *Galaxy*, *Candy cane*, *Rainbow snake 3D* and

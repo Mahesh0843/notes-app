@@ -16,8 +16,8 @@ android {
         applicationId = "com.padnotes.app"
         minSdk = 33
         targetSdk = 37
-        versionCode = 10
-        versionName = "0.10.0"
+        versionCode = 11
+        versionName = "0.11.0"
         // Tablets and the emulator. The other two would only make the app larger.
         ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"

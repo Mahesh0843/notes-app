@@ -550,6 +550,66 @@
         <item>Add the neck, the high collar and the coat.</item>
         <item>Draw the handle of the sword over the shoulder. Then colour in your swordsman!</item>
     </string-array>
+    <string name="lesson_jelly">Jelly, the deep-sea hero</string>
+    <string-array name="lesson_jelly_steps">
+        <item>Very lightly, draw a circle for the head with a line across, and a line down for the body.</item>
+        <item>Draw the face, round at the chin. The top stays open for the hat.</item>
+        <item>Add two shining eyes on the line, and a big smile.</item>
+        <item>Draw a jellyfish as a hat: a high dome with a wavy edge and round spots.</item>
+        <item>Let two wavy tentacles hang down on each side, like hair. Leave gaps for the arms.</item>
+        <item>Draw the suit, with the arms held out and round hands. The legs end in the water.</item>
+        <item>Draw the waves and the bubbles. Then colour in your hero!</item>
+    </string-array>
+    <string name="lesson_cactus">Baron Cactus, the villain</string>
+    <string-array name="lesson_cactus_steps">
+        <item>Draw a tall body that is round at the top, with four short ribs near the bottom. Leave gaps for the hat and the moustache.</item>
+        <item>Add two arms that bend upwards.</item>
+        <item>Draw angry eyes, an eyeglass, a big moustache and a grin with teeth.</item>
+        <item>Add the top hat, with a flower on its band.</item>
+        <item>Draw the high collar and the wide cape behind him.</item>
+        <item>Draw the flower pot, with a zigzag for decoration.</item>
+        <item>Add the spikes and two bolts of lightning. Then colour in your villain!</item>
+    </string-array>
+    <string name="lesson_hummingbird">Zip, the hummingbird</string>
+    <string-array name="lesson_hummingbird_steps">
+        <item>Very lightly, draw a circle for the head with a line across, and a line down for the body.</item>
+        <item>Draw the lower half of the face, two shining eyes and a smile.</item>
+        <item>Draw the helmet with a long beak between the eyes, and three feathers on top.</item>
+        <item>Draw the body with feathers at the neck, a belt, and a hand on each side.</item>
+        <item>Add the arms, bent at the elbows, and the legs with pointed boots.</item>
+        <item>Draw three long feathers on each side for the wings.</item>
+        <item>Add a flower on each side. Then colour in your hero!</item>
+    </string-array>
+    <string name="lesson_owl">Owl ninja</string>
+    <string-array name="lesson_owl_steps">
+        <item>Very lightly, draw a circle for the head, a line down the middle and a line for the eyes.</item>
+        <item>Draw the upper edge of the face, like the top of a heart.</item>
+        <item>Draw two large eyes on the line.</item>
+        <item>Add the mask below them, with a small beak in the middle.</item>
+        <item>Draw the hood around it. Two tufts of feathers stick out at the sides, as on an owl. Add small feathers on the forehead.</item>
+        <item>Draw the scarf, and the cloak with two rows of feathers.</item>
+        <item>Add bamboo on both sides. Then colour in your ninja!</item>
+    </string-array>
+    <string name="lesson_dragon">Cloud dragon</string>
+    <string-array name="lesson_dragon_steps">
+        <item>Draw a wide, round head.</item>
+        <item>Add two horns, the ears and a flame of hair in the middle.</item>
+        <item>Draw large eyes, two nostrils, and a smile with two small teeth.</item>
+        <item>Draw the body, round like a pear, with stripes on the belly. Leave gaps for the arms and the feet.</item>
+        <item>Add short arms, and feet with three claws each.</item>
+        <item>Draw the wings, and a tail with a flame at the end.</item>
+        <item>Draw the cloud below and some stars. Then colour in your dragon!</item>
+    </string-array>
+    <string name="lesson_pilot">Sky pilot</string>
+    <string-array name="lesson_pilot_steps">
+        <item>Very lightly, draw a circle for the head, a line down the middle and a line for the eyes.</item>
+        <item>Draw the lower half of the face, with a small, pointed chin.</item>
+        <item>Draw two large eyes on the line.</item>
+        <item>Add a tiny nose, and a smile that is higher on one side.</item>
+        <item>Draw the hair: sharp strands over the forehead, and longer hair at the sides.</item>
+        <item>Draw the neck, the soft collar and the jacket.</item>
+        <item>Add the cap with its goggles, the clouds and a paper plane. Then colour in your pilot!</item>
+    </string-array>
     <string name="lesson_fox">Fox spirit</string>
     <string-array name="lesson_fox_steps">
         <item>Draw the head: wide cheeks with points, and a small chin.</item>

@@ -96,8 +96,8 @@ class PaintLookTest {
     fun `every colouring page`() {
         val sheet = Bitmap.createBitmap(PAINTING_WIDTH, PAINTING_HEIGHT, Bitmap.Config.ARGB_8888)
         ColoringPage.entries.forEachIndexed { i, page ->
-            val image = Picture(Color.WHITE, listOf(Layer(1, tiles = Tiles.of(page.toBitmap(i)))), 1).toBitmap(560)
-            Canvas(sheet).drawBitmap(image, 5f + i % 4 * 575, 5f + i / 4 * 380, null)
+            val image = Picture(Color.WHITE, listOf(Layer(1, tiles = Tiles.of(page.toBitmap(i)))), 1).toBitmap(450)
+            Canvas(sheet).drawBitmap(image, 5f + i % 5 * 460, 5f + i / 5 * 306, null)
         }
         save("coloring", Picture(Color.LTGRAY, listOf(Layer(1, tiles = Tiles.of(sheet))), 1))
     }

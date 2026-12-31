@@ -179,7 +179,13 @@ enum class DrawingLesson(val key: String, private val figure: Figure?, private v
     COMET("comet", Characters.COMET),
     MECHA("mecha", Characters.MECHA),
     WITCH("witch", Characters.WITCH),
-    SWORDSMAN("swordsman", Characters.SWORDSMAN);
+    SWORDSMAN("swordsman", Characters.SWORDSMAN),
+    JELLY("jelly", Characters.JELLY),
+    CACTUS("cactus", Characters.CACTUS),
+    HUMMINGBIRD("hummingbird", Characters.HUMMINGBIRD),
+    OWL("owl", Characters.OWL),
+    DRAGON("dragon", Characters.DRAGON),
+    PILOT("pilot", Characters.PILOT);
 
     constructor(key: String, vararg steps: LessonStep) : this(key, null, *steps)
 

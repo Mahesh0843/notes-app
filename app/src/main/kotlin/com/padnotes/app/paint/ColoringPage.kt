@@ -161,7 +161,13 @@ enum class ColoringPage(private val draw: Sheet.() -> Unit) {
     MECHA({ Characters.MECHA.drawLines(canvas) }),
     WITCH({ Characters.WITCH.drawLines(canvas) }),
     SWORDSMAN({ Characters.SWORDSMAN.drawLines(canvas) }),
-    FOX({ Characters.FOX.drawLines(canvas) });
+    FOX({ Characters.FOX.drawLines(canvas) }),
+    JELLY({ Characters.JELLY.drawLines(canvas) }),
+    CACTUS({ Characters.CACTUS.drawLines(canvas) }),
+    HUMMINGBIRD({ Characters.HUMMINGBIRD.drawLines(canvas) }),
+    OWL({ Characters.OWL.drawLines(canvas) }),
+    DRAGON({ Characters.DRAGON.drawLines(canvas) }),
+    PILOT({ Characters.PILOT.drawLines(canvas) });
 
     val isCharacter get() = ordinal >= GECKO.ordinal
 

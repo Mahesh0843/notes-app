@@ -159,6 +159,12 @@ internal fun ColoringPage.label() = when (this) {
     ColoringPage.MECHA -> R.string.lesson_mecha
     ColoringPage.WITCH -> R.string.lesson_witch
     ColoringPage.SWORDSMAN -> R.string.lesson_swordsman
+    ColoringPage.JELLY -> R.string.lesson_jelly
+    ColoringPage.CACTUS -> R.string.lesson_cactus
+    ColoringPage.HUMMINGBIRD -> R.string.lesson_hummingbird
+    ColoringPage.OWL -> R.string.lesson_owl
+    ColoringPage.DRAGON -> R.string.lesson_dragon
+    ColoringPage.PILOT -> R.string.lesson_pilot
     ColoringPage.FOX -> R.string.lesson_fox
 }
 
@@ -185,6 +191,12 @@ internal fun DrawingLesson.label() = when (this) {
     DrawingLesson.MECHA -> R.string.lesson_mecha
     DrawingLesson.WITCH -> R.string.lesson_witch
     DrawingLesson.SWORDSMAN -> R.string.lesson_swordsman
+    DrawingLesson.JELLY -> R.string.lesson_jelly
+    DrawingLesson.CACTUS -> R.string.lesson_cactus
+    DrawingLesson.HUMMINGBIRD -> R.string.lesson_hummingbird
+    DrawingLesson.OWL -> R.string.lesson_owl
+    DrawingLesson.DRAGON -> R.string.lesson_dragon
+    DrawingLesson.PILOT -> R.string.lesson_pilot
     DrawingLesson.FOX -> R.string.lesson_fox
 }
 
@@ -205,5 +217,11 @@ internal fun DrawingLesson.texts() = when (this) {
     DrawingLesson.MECHA -> R.array.lesson_mecha_steps
     DrawingLesson.WITCH -> R.array.lesson_witch_steps
     DrawingLesson.SWORDSMAN -> R.array.lesson_swordsman_steps
+    DrawingLesson.JELLY -> R.array.lesson_jelly_steps
+    DrawingLesson.CACTUS -> R.array.lesson_cactus_steps
+    DrawingLesson.HUMMINGBIRD -> R.array.lesson_hummingbird_steps
+    DrawingLesson.OWL -> R.array.lesson_owl_steps
+    DrawingLesson.DRAGON -> R.array.lesson_dragon_steps
+    DrawingLesson.PILOT -> R.array.lesson_pilot_steps
     DrawingLesson.FOX -> R.array.lesson_fox_steps
 }
